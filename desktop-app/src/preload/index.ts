@@ -170,6 +170,11 @@ const api = {
     ipcRenderer.on('window:maximized', wrapped)
     return () => ipcRenderer.removeListener('window:maximized', wrapped)
   },
+  onWindowHidden: (listener: (hidden: boolean) => void): (() => void) => {
+    const wrapped = (_event: IpcRendererEvent, hidden: boolean): void => listener(hidden)
+    ipcRenderer.on('window:visibility', wrapped)
+    return () => ipcRenderer.removeListener('window:visibility', wrapped)
+  },
   getVersion: (): Promise<string> => ipcRenderer.invoke('app:version'),
   setZoomFactor: (factor: number): number => {
     const next = clampZoom(factor)

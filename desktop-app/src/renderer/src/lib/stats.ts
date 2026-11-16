@@ -5,6 +5,25 @@ export interface StreamStats {
   bitrateMbps: number
   codec: string
   rttMs: number | null
+  /** Onde o vídeo está sendo codificado (envio) ou decodificado (recepção). */
+  engine: 'Hardware' | 'Software' | null
+  /** Nome da implementação informado pelo WebRTC (ex.: NVENC, libvpx). */
+  implementation: string | null
+}
+
+const HARDWARE = /nvenc|nvdec|amf|quicksync|qsv|mediafoundation|d3d11|dxva|vaapi|videotoolbox|mediacodec|externalencoder|externaldecoder|hardware/i
+const SOFTWARE = /libvpx|openh264|libaom|ffmpeg|dav1d|libyuv|software/i
+
+/** Interpreta encoderImplementation/powerEfficientEncoder (ou os de decoder). */
+export function classifyEngine(
+  implementation: string | null,
+  powerEfficient: boolean | null
+): 'Hardware' | 'Software' | null {
+  if (powerEfficient !== null) return powerEfficient ? 'Hardware' : 'Software'
+  if (!implementation) return null
+  if (HARDWARE.test(implementation)) return 'Hardware'
+  if (SOFTWARE.test(implementation)) return 'Software'
+  return null
 }
 
 const samples = new Map<string, { bytes: number; timestamp: number }>()
@@ -12,6 +31,11 @@ const samples = new Map<string, { bytes: number; timestamp: number }>()
 function readNumber(stat: RTCStats, key: string): number | null {
   const value = (stat as RTCStats & Record<string, unknown>)[key]
   return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function readBoolean(stat: RTCStats, key: string): boolean | null {
+  const value = (stat as RTCStats & Record<string, unknown>)[key]
+  return typeof value === 'boolean' ? value : null
 }
 
 function readString(stat: RTCStats, key: string): string | null {
@@ -61,7 +85,13 @@ export async function readStreamStats(
   const mime = codecId ? codecs.get(codecId) : undefined
   const codec = mime ? mime.replace(/^video\//i, '').toUpperCase() : '—'
 
+  const role = direction === 'outbound' ? 'Encoder' : 'Decoder'
+  const implementation = readString(video, `${role.toLowerCase()}Implementation`)
+  const engine = classifyEngine(implementation, readBoolean(video, `powerEfficient${role}`))
+
   return {
+    engine,
+    implementation: implementation && implementation !== 'unknown' ? implementation : null,
     width: readNumber(video, 'frameWidth') ?? 0,
     height: readNumber(video, 'frameHeight') ?? 0,
     fps: Math.round(readNumber(video, 'framesPerSecond') ?? 0),

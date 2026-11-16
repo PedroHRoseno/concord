@@ -102,6 +102,16 @@ function linkKey(streamId: string, viewerId: string): string {
 /** O cartão borrado da grade só precisa de um retrato ocasional. */
 const PREVIEW_REFRESH_MS = 5 * 60 * 1000
 
+async function encodePreview(canvas: OffscreenCanvas, quality: number): Promise<string> {
+  const blob = await canvas.convertToBlob({ type: 'image/webp', quality })
+  return await new Promise<string>((resolve) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
+    reader.onerror = () => resolve('')
+    reader.readAsDataURL(blob)
+  })
+}
+
 function groupWatchers(
   rows: Array<{ streamId: string; peerId: string; displayName: string }>
 ): Map<string, WatcherInfo[]> {
@@ -1368,19 +1378,30 @@ export class MeshSession {
     if (!video || !pub || pub.streamType !== 'screen' || video.readyState < 2 || video.videoWidth < 2) return
     const width = 480
     const height = Math.max(1, Math.round((video.videoHeight / video.videoWidth) * width))
-    const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
+    // A miniatura vai para um OffscreenCanvas e o WebP é gerado com convertToBlob, que
+    // codifica fora da thread principal: o snapshot não compete com a transmissão.
+    let bitmap: ImageBitmap
+    try {
+      bitmap = await createImageBitmap(video, { resizeWidth: width, resizeHeight: height, resizeQuality: 'medium' })
+    } catch {
+      return
+    }
+    const canvas = new OffscreenCanvas(width, height)
     const context = canvas.getContext('2d')
-    if (!context) return
-    context.drawImage(video, 0, 0, width, height)
+    if (!context) {
+      bitmap.close()
+      return
+    }
+    context.drawImage(bitmap, 0, 0)
+    bitmap.close()
     let quality = 0.55
-    let image = canvas.toDataURL('image/webp', quality)
+    let image = await encodePreview(canvas, quality)
     while (image.length > 48_000 && quality > 0.2) {
       quality = Math.round((quality - 0.1) * 10) / 10
-      image = canvas.toDataURL('image/webp', quality)
+      image = await encodePreview(canvas, quality)
     }
     if (!image.startsWith('data:image/webp;base64,') || image.length > 48_000) return
+    if (this.locals.get(streamId) !== pub) return
     this.lastPreviewImage = image
     this.lastPreviewStreamId = streamId
     this.socket.send({ type: 'stream-preview', streamId, image })

@@ -15,6 +15,7 @@ import {
 import { isMobile } from '@renderer/lib/platform'
 import { clampTile, defaultCamSize, resizeBox, type ResizeEdge, type TileBox } from '@renderer/lib/stage-layout'
 import { readStreamStats, type StreamStats } from '@renderer/lib/stats'
+import { isHibernating } from '@renderer/lib/hibernate'
 import { Avatar } from '@renderer/components/Avatar'
 import { StatsOverlay } from '@renderer/components/StatsOverlay'
 import {
@@ -424,6 +425,8 @@ export function VideoStage({
   useEffect(() => {
     if (!onFrame || isSelf) return
     const grab = (): void => {
+      // Com a janela oculta ninguém vê a miniatura; não vale gastar a thread principal.
+      if (isHibernating()) return
       const video = videoRef.current
       if (!video || video.readyState < 2 || video.videoWidth < 2) return
       const width = 480
@@ -503,6 +506,7 @@ export function VideoStage({
     if (!showStats) return
     let cancelled = false
     const tick = async () => {
+      if (isHibernating()) return
       if (pc) {
         const next = await readStreamStats(pc, direction, `${direction}:${peerId}`)
         if (!cancelled) setStats(next)
@@ -516,7 +520,9 @@ export function VideoStage({
         fps: 0,
         bitrateMbps: 0,
         codec: '—',
-        rttMs: null
+        rttMs: null,
+        engine: null,
+        implementation: null
       })
     }
     void tick()
@@ -717,7 +723,7 @@ export function VideoStage({
       {showFloats
         ? webcams.map((cam, index) => <FloatingCam key={cam.id} cam={cam} index={index} />)
         : null}
-      {showStats ? <StatsOverlay stats={stats} pending={!stats} facts={facts} /> : null}
+      {showStats ? <StatsOverlay stats={stats} pending={!stats} facts={facts} direction={direction} /> : null}
       <div
         data-hud
         onPointerDown={(event) => event.stopPropagation()}

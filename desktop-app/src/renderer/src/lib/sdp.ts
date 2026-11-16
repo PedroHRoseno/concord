@@ -35,6 +35,22 @@ function primaryRank(mimeType: string): number {
   }
 }
 
+/**
+ * Entre as variantes de H.264, prefere Constrained Baseline (profile-level-id 42e0xx)
+ * com packetization-mode=1: é o perfil que NVENC, AMF e QuickSync aceitam em todos os
+ * drivers, o que evita o fallback para o encoder por software (OpenH264).
+ */
+function h264Rank(fmtp: string | undefined): number {
+  const line = (fmtp ?? '').toLowerCase()
+  const profile = /profile-level-id=([0-9a-f]{6})/.exec(line)?.[1] ?? ''
+  const packetized = /packetization-mode=1/.test(line)
+  let rank = 0.05
+  if (profile.startsWith('42e0')) rank = 0
+  else if (profile.startsWith('4200')) rank = 0.01
+  else if (profile.startsWith('4d00')) rank = 0.02
+  return packetized ? rank : rank + 0.03
+}
+
 function codecPayload(codec: RTCRtpCodec): number | undefined {
   const extra = codec as RTCRtpCodec & { payloadType?: number; preferredPayloadType?: number }
   return extra.payloadType ?? extra.preferredPayloadType
@@ -46,9 +62,12 @@ export function orderVideoCodecs(codecs: RTCRtpCodec[]): RTCRtpCodec[] {
     if (mime === 'video/rtx' || mime === 'video/red' || mime === 'video/ulpfec' || mime === 'video/flexfec-03') {
       const apt = codec.sdpFmtpLine?.match(/apt=(\d+)/)?.[1]
       const primary = codecs.find((item) => String(codecPayload(item)) === apt)
-      return primary ? primaryRank(primary.mimeType) + 0.1 : 5
+      if (!primary) return 5
+      const base = primaryRank(primary.mimeType) + 0.1
+      return primary.mimeType.toLowerCase() === 'video/h264' ? base + h264Rank(primary.sdpFmtpLine) : base
     }
-    return primaryRank(mime)
+    const rank = primaryRank(mime)
+    return mime === 'video/h264' ? rank + h264Rank(codec.sdpFmtpLine) : rank
   }
   return [...codecs].sort((a, b) => score(a) - score(b))
 }
@@ -78,6 +97,12 @@ export function preferOpus(transceiver: RTCRtpTransceiver): void {
   }
 }
 
+/**
+ * Aplica limites ao encoder. Só chama `setParameters` quando algo mudou: cada chamada pode
+ * reconfigurar o encoder da GPU e causar um soluço de frame time no meio da partida.
+ * Em `motion` (jogos) usa `maintain-framerate`, que mantém a cadência e evita quedas
+ * bruscas; em `detail` (texto, código) mantém a resolução.
+ */
 export async function applyVideoEncoding(
   sender: RTCRtpSender,
   maxBitrate: number,
@@ -89,9 +114,17 @@ export async function applyVideoEncoding(
     params.encodings = [{}]
   }
   const encoding = params.encodings[0]
+  const degradation: RTCDegradationPreference =
+    contentHint === 'motion' ? 'maintain-framerate' : 'maintain-resolution'
+  const unchanged =
+    encoding.maxBitrate === maxBitrate &&
+    encoding.maxFramerate === maxFramerate &&
+    encoding.priority === 'high' &&
+    params.degradationPreference === degradation
+  if (unchanged) return
   encoding.maxBitrate = maxBitrate
   encoding.maxFramerate = maxFramerate
   encoding.priority = 'high'
-  params.degradationPreference = contentHint === 'motion' ? 'maintain-framerate' : 'maintain-resolution'
+  params.degradationPreference = degradation
   await sender.setParameters(params)
 }

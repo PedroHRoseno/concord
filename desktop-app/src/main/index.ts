@@ -12,7 +12,19 @@ import { registerMusic } from './music'
 app.commandLine.appendSwitch('ignore-gpu-blocklist')
 app.commandLine.appendSwitch('enable-gpu-rasterization')
 app.commandLine.appendSwitch('enable-zero-copy')
-app.commandLine.appendSwitch('enable-features', 'VaapiVideoDecoder,VaapiVideoEncoder,VaapiIgnoreDriverChecks')
+// Encode/decode pela GPU (NVENC, AMF, QuickSync). Sem isso o WebRTC pode cair no encoder
+// por software e disputar CPU com jogos pesados. A captura por Media Foundation/D3D11 evita
+// a cópia do frame para a CPU no Windows.
+app.commandLine.appendSwitch(
+  'enable-features',
+  [
+    'MediaFoundationD3D11VideoCapture',
+    'D3D11VideoDecoder',
+    'VaapiVideoDecoder',
+    'VaapiVideoEncoder',
+    'VaapiIgnoreDriverChecks'
+  ].join(',')
+)
 
 if (process.platform === 'win32') app.setAppUserModelId('com.concord.app')
 
@@ -74,6 +86,22 @@ function wireMaximized(win: BrowserWindow): void {
   win.on('unmaximize', publish)
 }
 
+/**
+ * Avisa o renderer quando a janela some (minimizada ou na bandeja) para ele pausar
+ * animações e trabalho de UI enquanto o usuário joga. O `document.hidden` sozinho não
+ * basta porque o backgroundThrottling está desligado para manter a transmissão viva.
+ */
+function wireVisibility(win: BrowserWindow): void {
+  const publish = (): void => {
+    if (win.isDestroyed()) return
+    const hidden = !win.isVisible() || win.isMinimized()
+    win.webContents.send('window:visibility', hidden)
+  }
+  for (const event of ['hide', 'show', 'minimize', 'restore'] as const) {
+    win.on(event as 'hide', publish)
+  }
+}
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
@@ -98,6 +126,7 @@ function createWindow(): BrowserWindow {
 
   win.webContents.setBackgroundThrottling(false)
   wireMaximized(win)
+  wireVisibility(win)
   win.on('ready-to-show', () => {
     if (!mainWindow) mainWindow = win
     win.show()

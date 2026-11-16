@@ -83,6 +83,7 @@ export interface ElectronBridge {
   isMaximized: () => Promise<boolean>
   setWindowFullscreen: (value: boolean) => Promise<boolean>
   onMaximized: (listener: (maximized: boolean) => void) => () => void
+  onWindowHidden?: (listener: (hidden: boolean) => void) => () => void
   getVersion: () => Promise<string>
   setZoomFactor: (factor: number) => number
   getZoomFactor: () => number
