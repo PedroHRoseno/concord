@@ -36,19 +36,20 @@ function primaryRank(mimeType: string): number {
 }
 
 /**
- * Entre as variantes de H.264, prefere Constrained Baseline (profile-level-id 42e0xx)
- * com packetization-mode=1: é o perfil que NVENC, AMF e QuickSync aceitam em todos os
- * drivers, o que evita o fallback para o encoder por software (OpenH264).
+ * Entre as variantes de H.264, prefere Baseline (profile-level-id 4200xx) com
+ * packetization-mode=1. Medido numa RX 6750 XT: com 42001f o Chromium usa o encoder da GPU
+ * (MediaFoundationVideoEncodeAccelerator / AMF), enquanto com Constrained Baseline (42e0xx)
+ * ele cai no OpenH264 por software, que não segura 1080p60. Constrained Baseline fica como
+ * segunda opção para pares que só ofereçam ele.
  */
+const H264_PROFILES = ['4200', '42e0', '4d00']
+
 function h264Rank(fmtp: string | undefined): number {
   const line = (fmtp ?? '').toLowerCase()
   const profile = /profile-level-id=([0-9a-f]{6})/.exec(line)?.[1] ?? ''
-  const packetized = /packetization-mode=1/.test(line)
-  let rank = 0.05
-  if (profile.startsWith('42e0')) rank = 0
-  else if (profile.startsWith('4200')) rank = 0.01
-  else if (profile.startsWith('4d00')) rank = 0.02
-  return packetized ? rank : rank + 0.03
+  const index = H264_PROFILES.findIndex((prefix) => profile.startsWith(prefix))
+  const rank = (index < 0 ? H264_PROFILES.length : index) * 0.01
+  return /packetization-mode=1/.test(line) ? rank : rank + 0.03
 }
 
 function codecPayload(codec: RTCRtpCodec): number | undefined {
