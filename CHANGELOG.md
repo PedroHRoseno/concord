@@ -2,6 +2,12 @@
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem [semver](https://semver.org/lang/pt-BR/). A `1.0.0` saiu no `package.json` sem tag git. As tags públicas começam em `v1.1.0`.
 
+## [2.0.1] - 2026-12-28
+
+### Corrigido
+
+- O botão sobre o Discord continua lá com o Concord fechado no X ou minimizado. Ele só aparecia com o Discord como janela ativa. Agora fica enquanto o Discord estiver à vista e em chamada, inclusive em outro monitor durante um jogo, e some quando outra janela cobre aquele ponto.
+
 ## [2.0.0] - 2026-12-28
 
 ### Adicionado
