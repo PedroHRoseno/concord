@@ -57,8 +57,10 @@ const outputListeners = new Set<() => void>()
 
 function readStoredOutput(): number {
   try {
-    const value = Number(localStorage.getItem(OUTPUT_KEY))
-    if (Number.isFinite(value)) return Math.min(MAX_GAIN, Math.max(0, value))
+    const stored = localStorage.getItem(OUTPUT_KEY)
+    const value = Number(stored)
+    // Sem nada gravado, Number(null) daria 0 e a instalação nova começaria muda.
+    if (stored !== null && Number.isFinite(value)) return Math.min(MAX_GAIN, Math.max(0, value))
   } catch {
     /* o volume padrão continua valendo */
   }

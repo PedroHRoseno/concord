@@ -136,8 +136,10 @@ export function writeAutoSensitivity(value: boolean): void {
 
 export function readInputGain(): number {
   try {
-    const value = Number(localStorage.getItem(INPUT_GAIN_KEY))
-    if (Number.isFinite(value)) return Math.min(2, Math.max(0, value))
+    const stored = localStorage.getItem(INPUT_GAIN_KEY)
+    const value = Number(stored)
+    // Sem nada gravado, Number(null) daria 0 e o microfone de uma instalação nova sairia mudo.
+    if (stored !== null && Number.isFinite(value)) return Math.min(2, Math.max(0, value))
   } catch {
     /* o ganho padrão continua valendo */
   }
