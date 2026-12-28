@@ -2,6 +2,29 @@
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem [semver](https://semver.org/lang/pt-BR/). A `1.0.0` saiu no `package.json` sem tag git. As tags públicas começam em `v1.1.0`.
 
+## [2.0.0] - 2026-12-28
+
+### Adicionado
+
+- Botão do Concord sobre o "compartilhar tela" do Discord. Durante uma chamada do Discord, ele aparece no lugar do botão original e abre só a janela de compartilhar, com o nome da sala que vai receber a transmissão. Quando alguém entra na sala do Concord, o aviso sai ao lado do botão. Vem ligado; a posição e a chave ficam em Ajustes > Transmissão e vídeo.
+- O Concord abre com o Windows, na bandeja e sem entrar na sala. A chave fica em Ajustes > Sobre e atualizações, e desinstalar o app remove o registro.
+- Um encoder só para todos que assistem. Antes, cada pessoa assistindo à sua tela abria mais um encoder. No teste com três pessoas e um jogo limitado pelo processador, a perda de FPS caiu de 20% para 13%, a mesma de uma pessoa só. O upload continua um por pessoa. Dá para desligar em Ajustes > Transmissão e vídeo.
+- Nas suas transmissões, o painel de Stats soma todos que assistem: quantos encoders estão ativos, se rodam na placa de vídeo ou no processador e o upload total.
+
+### Alterado
+
+- Visual mais suave no desktop e no celular: luz ambiente em azul-petróleo no fundo, painéis de vidro translúcido, botões em pílula com gradiente turquesa e avatares com anel luminoso. Com vídeo no palco, o desfoque dos painéis é desligado para não pesar no jogo.
+- A janela de compartilhar mostra a sala de destino e abre as opções em três colunas, sem espremer as miniaturas.
+- A transmissão prefere o H.264 que a placa de vídeo codifica. A preferência anterior podia cair no processador, a cerca de 20 ms por quadro numa RX 6750 XT.
+- Com a janela oculta ou minimizada, o Concord pausa animações, desfoques, miniaturas e estatísticas.
+
+### Corrigido
+
+- Abrir o Concord com ele na bandeja mostra a janela que já existe, em vez de criar outra instância.
+- A foto de perfil preenche o círculo inteiro. O avatar do palco vazio não deixa mais um vão até o anel, e o envio corta as margens transparentes da imagem. Uma foto antiga com margem transparente precisa ser enviada de novo.
+- Numa instalação nova, os volumes de entrada e de saída começam em 100%. Eles começavam em 0% até a pessoa mexer nos controles.
+- O botão de compartilhar não mostra mais colchetes vazios quando o atalho não pôde ser registrado.
+
 ## [1.11.0] - 2026-11-15
 
 ### Alterado
