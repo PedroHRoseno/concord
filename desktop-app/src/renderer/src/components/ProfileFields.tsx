@@ -42,10 +42,10 @@ export function ProfileFields({ profile, onChange }: ProfileFieldsProps) {
 
   return (
     <div>
-      <div className="flex items-center gap-3">
-        <Avatar name={profile.displayName || '?'} src={profile.avatarDataUrl} accent={profile.accentColor} live size="md" />
+      <div className="flex items-center gap-4">
+        <Avatar name={profile.displayName || '?'} src={profile.avatarDataUrl} accent={profile.accentColor} live size="lg" />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg bg-app px-3 text-xs font-semibold text-ink ring-1 ring-line">
+          <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-full btn-soft px-4 text-xs font-semibold">
             <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
             Enviar foto
             <input
@@ -64,7 +64,7 @@ export function ProfileFields({ profile, onChange }: ProfileFieldsProps) {
             type="button"
             disabled={busy}
             onClick={() => void roll()}
-            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-app px-3 text-xs font-semibold text-ink ring-1 ring-line disabled:opacity-40"
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-full btn-soft px-4 text-xs font-semibold disabled:opacity-40"
           >
             <Dices className="h-3.5 w-3.5" aria-hidden="true" />
             Sortear avatar
@@ -95,7 +95,7 @@ export function ProfileFields({ profile, onChange }: ProfileFieldsProps) {
         maxLength={40}
         placeholder="O que você está fazendo"
         onChange={(event) => onChange({ ...profile, customStatus: event.target.value })}
-        className="mt-2 h-11 w-full rounded-lg bg-app px-3 text-sm text-ink ring-1 ring-line"
+        className="mt-2 h-11 w-full rounded-xl border border-white/[0.08] bg-app/60 px-3 text-sm text-ink"
       />
     </div>
   )

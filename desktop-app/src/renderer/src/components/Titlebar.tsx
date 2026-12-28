@@ -219,7 +219,7 @@ export function Titlebar({ roomId, displayName, avatar, accent, peerId, rooms = 
                 autoFocus
                 className="h-9 min-w-0 flex-1 rounded-lg bg-white/5 px-2 text-sm text-ink ring-1 ring-white/10"
               />
-              <button type="submit" className="h-9 rounded-xl bg-accent px-3 text-sm font-semibold text-on-accent">
+              <button type="submit" className="h-9 rounded-full btn-primary px-4 text-sm font-semibold">
                 Criar
               </button>
             </form>
@@ -240,7 +240,7 @@ export function Titlebar({ roomId, displayName, avatar, accent, peerId, rooms = 
 
   return (
     <>
-    <header className="titlebar-drag flex h-12 shrink-0 items-center border-b border-white/[0.07] bg-panel">
+    <header className="titlebar-drag flex h-12 shrink-0 items-center border-b bar-glass">
       <div className="flex min-w-0 flex-1 items-center gap-3 pl-3">
         <img src={logo} alt="" className="h-7 w-7" />
         <span className="text-sm font-bold tracking-tight text-ink">Concord</span>
@@ -250,7 +250,7 @@ export function Titlebar({ roomId, displayName, avatar, accent, peerId, rooms = 
               ref={roomButtonRef}
               type="button"
               onClick={openRooms}
-              className="no-drag inline-flex max-w-64 cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-1.5 text-sm font-semibold text-ink transition-all duration-200 hover:bg-white/[0.12]"
+              className="no-drag inline-flex max-w-64 cursor-pointer items-center gap-1.5 rounded-full btn-soft px-3.5 py-1.5 text-sm font-semibold"
             >
               <Volume2 className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
               <span className="truncate">{rooms.find((room) => room.roomId === roomId)?.label ?? roomId}</span>
@@ -270,10 +270,10 @@ export function Titlebar({ roomId, displayName, avatar, accent, peerId, rooms = 
               if (!pending) void window.electronAPI?.checkForUpdates?.()
             }}
             title={pending ? 'Há uma atualização do Concord' : 'Procurar uma nova versão do Concord'}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-all duration-200 active:scale-95 ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full btn-soft px-3.5 text-xs font-medium active:scale-95 ${
               pending
                 ? 'border-live/60 bg-live/15 text-ink hover:bg-live/25'
-                : 'border-white/10 bg-white/[0.06] text-muted hover:border-white/20 hover:bg-white/[0.12] hover:text-ink'
+                : 'text-muted hover:text-ink'
             }`}
           >
             {pending ? (
@@ -292,7 +292,7 @@ export function Titlebar({ roomId, displayName, avatar, accent, peerId, rooms = 
           <button
             type="button"
             onClick={() => requestSettings('profile')}
-            className="inline-flex max-w-44 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] py-1 pl-1 pr-3 text-sm font-medium text-ink transition-all duration-200 hover:bg-white/[0.12]"
+            className="inline-flex max-w-44 items-center gap-2 rounded-full btn-soft py-1 pl-1 pr-3 text-sm font-medium"
           >
             <Avatar name={displayName} src={avatar} accent={accent} peerId={peerId} size="xs" />
             <span className="truncate">{displayName}</span>

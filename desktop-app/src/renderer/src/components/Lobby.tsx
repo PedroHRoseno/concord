@@ -217,13 +217,13 @@ export function Lobby({ error, onJoin, onDismissError, onRooms }: LobbyProps) {
   ) : null
 
   const inputClass =
-    'h-11 w-full rounded-xl border border-white/[0.07] bg-app px-3 text-sm text-ink transition-all duration-200 placeholder:text-muted/60 focus:border-accent/50 focus:outline-none'
+    'h-11 w-full rounded-xl border border-white/[0.08] bg-app/60 px-3 text-sm text-ink transition-all duration-200 placeholder:text-muted/60 focus:border-accent/50 focus:outline-none'
 
   return (
-    <div className="flex h-full min-h-0 bg-app">
+    <div className="ambient flex h-full min-h-0">
       {mobile ? null : (
         <aside
-          className={`flex shrink-0 flex-col border-r border-white/[0.07] bg-panel transition-all duration-200 ${collapsed ? 'w-[76px]' : 'w-64'}`}
+          className={`flex shrink-0 flex-col border-r border-white/[0.06] bg-[#1b2636]/55 transition-all duration-200 ${collapsed ? 'w-[76px]' : 'w-64'}`}
         >
           <div className={`flex items-center gap-3 px-4 pb-6 pt-5 ${collapsed ? 'justify-center px-0' : ''}`}>
             <img src={logo} alt="" className="h-9 w-9 shrink-0" />
@@ -255,7 +255,7 @@ export function Lobby({ error, onJoin, onDismissError, onRooms }: LobbyProps) {
             })}
           </nav>
           <div className="p-3">
-            <div className={`flex items-center gap-2 rounded-2xl border border-white/[0.07] bg-elevated p-2 ${collapsed ? 'flex-col' : ''}`}>
+            <div className={`flex items-center gap-2 rounded-2xl glass p-2 ${collapsed ? 'flex-col' : ''}`}>
               <button
                 type="button"
                 onClick={() => go('settings')}
@@ -303,7 +303,7 @@ export function Lobby({ error, onJoin, onDismissError, onRooms }: LobbyProps) {
 
           {view === 'home' ? (
             <>
-              <section className="hero-glow edge-glow relative overflow-hidden rounded-2xl border border-white/[0.07] p-6 md:p-8">
+              <section className="hero-glow edge-glow relative overflow-hidden rounded-3xl border border-white/[0.08] p-6 md:p-8">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-accent">
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -350,7 +350,7 @@ export function Lobby({ error, onJoin, onDismissError, onRooms }: LobbyProps) {
                   <button
                     type="button"
                     onClick={() => enterOrAskName(hero.roomId)}
-                    className="inline-flex h-12 items-center gap-2 rounded-xl bg-accent px-6 text-sm font-bold text-on-accent shadow-xl shadow-accent/20 transition-all duration-200 hover:bg-accent-strong active:scale-95"
+                    className="inline-flex h-12 items-center gap-2 rounded-full btn-primary px-7 text-sm font-bold active:scale-95"
                   >
                     Entrar Agora
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -400,7 +400,7 @@ export function Lobby({ error, onJoin, onDismissError, onRooms }: LobbyProps) {
 
           {view === 'join' ? (
             <form
-              className="mx-auto max-w-xl rounded-2xl border border-white/[0.07] bg-elevated p-6 shadow-xl shadow-black/40 md:p-8"
+              className="mx-auto max-w-xl rounded-3xl glass edge-glow p-6 md:p-8"
               onSubmit={(event) => {
                 event.preventDefault()
                 if (!named) {
@@ -442,7 +442,7 @@ export function Lobby({ error, onJoin, onDismissError, onRooms }: LobbyProps) {
               </label>
               <button
                 type="submit"
-                className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent text-sm font-bold text-on-accent shadow-xl shadow-accent/20 transition-all duration-200 hover:bg-accent-strong active:scale-95"
+                className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full btn-primary text-sm font-bold active:scale-95"
               >
                 Entrar
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -453,7 +453,7 @@ export function Lobby({ error, onJoin, onDismissError, onRooms }: LobbyProps) {
 
           {view === 'settings' ? (
             <div className="mx-auto grid max-w-4xl gap-6 lg:grid-cols-2">
-              <section className="rounded-2xl border border-white/[0.07] bg-elevated p-6 shadow-xl shadow-black/40">
+              <section className="rounded-3xl glass edge-glow p-6">
                 <h1 className="text-xl font-bold tracking-tight text-ink">Seu perfil</h1>
                 <p className="mt-1 text-sm text-muted">Aparece para todos na sala.</p>
                 <label className="mt-6 block text-xs font-semibold uppercase tracking-wide text-muted" htmlFor="display-name">
@@ -483,13 +483,13 @@ export function Lobby({ error, onJoin, onDismissError, onRooms }: LobbyProps) {
                     writeStorage(STORAGE_NAME, displayName)
                     go('home')
                   }}
-                  className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent text-sm font-bold text-on-accent transition-all duration-200 hover:bg-accent-strong active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-full btn-primary text-sm font-bold active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Salvar e voltar às salas
                 </button>
               </section>
               <section className="space-y-4">
-                <div className="rounded-2xl border border-white/[0.07] bg-elevated p-6 shadow-xl shadow-black/40">
+                <div className="rounded-3xl glass edge-glow p-6">
                   <h2 className="text-base font-semibold text-ink">Preferências</h2>
                   <label className="mt-4 flex items-center gap-2 text-sm text-ink">
                     <input
@@ -508,7 +508,7 @@ export function Lobby({ error, onJoin, onDismissError, onRooms }: LobbyProps) {
                 <details
                   open={advancedOpen}
                   onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
-                  className="rounded-2xl border border-white/[0.07] bg-elevated shadow-xl shadow-black/40"
+                  className="rounded-3xl glass edge-glow"
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between px-6 py-4 text-sm font-semibold text-ink">
                     <span className="inline-flex items-center gap-2">
@@ -573,7 +573,7 @@ export function Lobby({ error, onJoin, onDismissError, onRooms }: LobbyProps) {
       {mobile ? (
         <nav
           aria-label="Lobby"
-          className="fixed inset-x-3 z-30 flex gap-1 rounded-2xl border border-white/[0.07] bg-elevated/95 p-1.5 shadow-xl shadow-black/40 backdrop-blur-md"
+          className="fixed inset-x-3 z-30 flex gap-1 rounded-3xl border border-white/[0.08] bg-[#1b2636]/80 p-1.5 shadow-xl shadow-black/30 backdrop-blur-md"
           style={{ bottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
         >
           {nav.map((item) => {
@@ -585,7 +585,7 @@ export function Lobby({ error, onJoin, onDismissError, onRooms }: LobbyProps) {
                 type="button"
                 onClick={() => go(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex h-14 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-all duration-200 ${active ? 'bg-accent/15 text-accent' : 'text-muted'}`}
+                className={`flex h-14 flex-1 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-semibold transition-all duration-200 ${active ? 'bg-accent/15 text-accent' : 'text-muted'}`}
               >
                 <Icon className="h-5 w-5" aria-hidden="true" />
                 {item.id === 'home' ? 'Salas' : item.id === 'join' ? 'Código' : 'Ajustes'}
@@ -624,7 +624,7 @@ function RoomTile({ room, onEnter }: { room: RoomCard; onEnter: () => void }) {
   const occupied = room.members.length > 0
   return (
     <div
-      className={`group flex flex-col rounded-2xl border bg-elevated p-5 shadow-xl shadow-black/30 transition-all duration-200 hover:-translate-y-0.5 hover:bg-surface ${occupied ? 'border-accent/25' : 'border-white/[0.07]'}`}
+      className={`group glass glass-hover flex flex-col rounded-2xl p-5 ${occupied ? 'border-accent/25' : ''}`}
     >
       <div className="flex items-start gap-3">
         <span className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${occupied ? 'bg-accent/15 text-accent' : 'bg-white/[0.06] text-muted'}`}>
@@ -670,7 +670,7 @@ function RoomTile({ room, onEnter }: { room: RoomCard; onEnter: () => void }) {
       <button
         type="button"
         onClick={onEnter}
-        className="mt-5 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] text-sm font-semibold text-ink transition-all duration-200 hover:border-accent/40 hover:bg-accent hover:text-on-accent"
+        className="mt-5 inline-flex h-10 items-center justify-center gap-1.5 rounded-full btn-soft text-sm font-semibold hover:border-accent/40 hover:text-accent"
       >
         Entrar
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -684,7 +684,7 @@ function ShortcutCard({ icon: Icon, title, text, onClick }: { icon: typeof House
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-4 rounded-2xl border border-white/[0.07] bg-elevated p-4 text-left transition-all duration-200 hover:bg-surface"
+      className="flex items-center gap-4 rounded-2xl glass glass-hover p-4 text-left"
     >
       <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-accent">
         <Icon className="h-5 w-5" aria-hidden="true" />

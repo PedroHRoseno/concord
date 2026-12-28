@@ -109,7 +109,7 @@ function ProfilePanel({ profile, onSave }: { profile: UserProfile; onSave: (prof
           </span>
         </div>
       </div>
-      <button type="submit" className="mt-5 h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent">
+      <button type="submit" className="mt-5 h-10 rounded-full btn-primary px-5 text-sm font-semibold">
         Salvar perfil
       </button>
     </form>
@@ -796,7 +796,7 @@ function AboutPanel() {
             setUpdateOpen(true)
             void window.electronAPI?.checkForUpdates?.()
           }}
-          className="mt-4 h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent"
+          className="mt-4 h-10 rounded-full btn-primary px-5 text-sm font-semibold"
         >
           Verificar atualizações
         </button>

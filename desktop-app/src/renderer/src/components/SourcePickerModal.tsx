@@ -509,7 +509,7 @@ export function SourcePickerModal({ mode, embedded = false, room = null, onClose
               type="button"
               disabled={!selected}
               onClick={confirm}
-              className="h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent transition-all duration-200 ease-out hover:bg-accent-strong active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              className="h-10 rounded-full btn-primary px-5 text-sm font-semibold active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {mode === 'swap' ? 'Trocar' : room && !room.inRoom ? 'Entrar e transmitir' : 'Transmitir'}
             </button>

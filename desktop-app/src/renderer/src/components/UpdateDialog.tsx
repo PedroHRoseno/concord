@@ -87,7 +87,7 @@ export function UpdateDialog({ status, onClose }: UpdateDialogProps) {
               <button
                 type="button"
                 onClick={() => window.electronAPI?.startDownload?.()}
-                className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-accent text-sm font-semibold text-on-accent transition-all duration-200 ease-out hover:bg-accent-strong active:scale-95"
+                className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full btn-primary text-sm font-semibold active:scale-95"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
                 Baixar
@@ -107,7 +107,7 @@ export function UpdateDialog({ status, onClose }: UpdateDialogProps) {
           <button
             type="button"
             onClick={() => void window.electronAPI?.checkForUpdates?.()}
-            className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-accent text-sm font-semibold text-on-accent transition-all duration-200 ease-out hover:bg-accent-strong active:scale-95"
+            className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full btn-primary text-sm font-semibold active:scale-95"
           >
             Tentar de novo
           </button>

@@ -174,7 +174,7 @@ export function MemberList({
       className={
         sheet
           ? 'flex max-h-[78vh] w-full flex-col rounded-t-2xl border-t border-white/[0.07] bg-elevated'
-          : 'relative flex shrink-0 flex-col border-l border-white/[0.07] bg-panel'
+          : 'relative flex shrink-0 flex-col border-l border-white/[0.06] bg-[#1b2636]/55'
       }
       style={sheet ? undefined : { width }}
     >
@@ -194,7 +194,7 @@ export function MemberList({
         }}
       />
       )}
-      <div className="mx-3 my-2 flex gap-1 rounded-full border border-white/[0.07] bg-app/60 p-1" role="tablist">
+      <div className="mx-3 mb-2.5 mt-2.5 flex gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] p-1" role="tablist">
         {(
           [
             ['room', 'Na Sala'],
@@ -207,7 +207,7 @@ export function MemberList({
             role="tab"
             aria-selected={tab === id}
             onClick={() => onTab(id)}
-            className={`relative inline-flex flex-1 items-center justify-center gap-1.5 rounded-full text-xs font-semibold uppercase tracking-wide transition-all duration-200 ${sheet ? 'h-10' : 'h-7'} ${tab === id ? 'bg-accent/15 text-accent' : 'text-muted hover:text-ink'}`}
+            className={`relative inline-flex flex-1 items-center justify-center gap-1.5 rounded-full text-xs font-semibold uppercase tracking-wide ${sheet ? 'h-10' : 'h-8'} ${tab === id ? 'btn-soft text-accent' : 'text-muted transition-colors duration-200 hover:text-ink'}`}
           >
             {label}
             {id === 'chat' && unread > 0 ? (
@@ -228,7 +228,7 @@ export function MemberList({
         </div>
       ) : null}
       {tab === 'chat' ? chat : null}
-      <ul className={`min-h-0 flex-1 space-y-1.5 overflow-y-auto px-2 pb-3 transition-opacity duration-300 ${tab === 'room' ? '' : 'hidden'} ${booting ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
+      <ul className={`min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-3 transition-opacity duration-300 ${tab === 'room' ? '' : 'hidden'} ${booting ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
         {people.map((person) => {
           const screen = person.streams.find((item) => item.meta.streamType === 'screen')
           const webcam = person.streams.find((item) => item.meta.streamType === 'webcam')
@@ -239,7 +239,7 @@ export function MemberList({
               key={person.peerId}
               role="button"
               tabIndex={0}
-              className="group cursor-pointer rounded-xl border border-transparent bg-elevated/60 p-3 transition-all duration-200 hover:border-white/[0.07] hover:bg-elevated active:scale-[0.99]"
+              className="glass glass-hover group cursor-pointer rounded-2xl p-3"
               onClick={(event) => {
                 if ((event.target as HTMLElement).closest('button, a, input, label')) return
                 openMenu(person, event.clientX, event.clientY)
@@ -255,7 +255,7 @@ export function MemberList({
                 openMenu(person, event.clientX, event.clientY)
               }}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3">
                 <Avatar
                   name={person.name}
                   src={person.profile.avatarDataUrl}
@@ -274,7 +274,7 @@ export function MemberList({
                 </span>
               </div>
               {screen ? (
-                <div className="mt-2 space-y-2 pl-12">
+                <div className="mt-2 space-y-2 pl-[52px]">
                   <div className="flex items-center gap-1.5 text-sm text-muted">
                     <Monitor className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate">{screen.meta.sourceName}</span>
@@ -287,7 +287,7 @@ export function MemberList({
                         if (screen.watching) onUnwatch(screen.meta.streamId)
                         else onWatch(screen.meta.streamId)
                       }}
-                      className={`w-full rounded-xl py-2 text-sm font-semibold transition-all duration-200 ${screen.watching ? 'bg-white/10 text-ink hover:bg-white/15' : 'bg-accent text-on-accent hover:bg-accent-strong'}`}
+                      className={`w-full rounded-full py-2 text-sm font-semibold ${screen.watching ? 'btn-soft' : 'btn-primary'}`}
                     >
                       {screen.watching ? '⏹ Deixar Transmissão' : '▶ Assistir Transmissão'}
                     </button>
@@ -343,7 +343,7 @@ export function MemberList({
                         <button
                           type="button"
                           onClick={() => (screen.watching ? onUnwatch(screen.meta.streamId) : onWatch(screen.meta.streamId))}
-                          className="mt-3 h-8 w-full rounded-xl bg-white/[0.06] text-xs font-semibold hover:bg-white/15"
+                          className="mt-3 h-8 w-full rounded-full btn-soft text-xs font-semibold"
                         >
                           {screen.watching ? 'Deixar live' : 'Assistir live'}
                         </button>
@@ -352,7 +352,7 @@ export function MemberList({
                         <button
                           type="button"
                           onClick={() => (webcam.watching ? onUnwatch(webcam.meta.streamId) : onWatch(webcam.meta.streamId))}
-                          className="mt-2 h-8 w-full rounded-xl bg-white/[0.06] text-xs font-semibold hover:bg-white/15"
+                          className="mt-2 h-8 w-full rounded-full btn-soft text-xs font-semibold"
                         >
                           {webcam.watching ? 'Ocultar câmera' : 'Ver câmera'}
                         </button>

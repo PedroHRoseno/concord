@@ -295,7 +295,7 @@ export function ChatPanel({ messages, selfId, selfName, selfProfile, peers, sign
         )}
       </div>
       {problem ? <p className="px-3 pb-1 text-xs text-danger">{problem}</p> : null}
-      <form onSubmit={submit} className="mx-2 mb-2 rounded-xl bg-surface/90 p-2 ring-1 ring-white/10">
+      <form onSubmit={submit} className="glass mx-3 mb-3 rounded-2xl p-2">
         {pending ? (
           <div className="relative mb-2 inline-block">
             <img src={pending} alt="Prévia da imagem" className="h-16 rounded-lg" />
@@ -316,7 +316,7 @@ export function ChatPanel({ messages, selfId, selfName, selfProfile, peers, sign
             onClick={() => fileRef.current?.click()}
             title="Anexar imagem"
             aria-label="Anexar imagem"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-ink transition-all hover:bg-white/15 disabled:opacity-40"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full btn-soft disabled:opacity-40"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
           </button>

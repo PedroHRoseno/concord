@@ -126,7 +126,7 @@ export function WebcamSheet({ onClose, onConfirm }: WebcamSheetProps) {
         <button
           type="submit"
           disabled={!mobile && devices.length === 0}
-          className="mt-4 h-12 w-full rounded-lg bg-accent text-sm font-semibold text-on-accent transition-all duration-200 ease-out active:scale-95 disabled:opacity-40"
+          className="mt-4 h-12 w-full rounded-full btn-primary text-sm font-semibold active:scale-95 disabled:opacity-40"
         >
           Transmitir webcam
         </button>

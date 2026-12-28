@@ -152,7 +152,7 @@ export function StreamCard({
               <button
                 type="button"
                 onClick={onWatch}
-                className="stage-no-drag inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-on-accent shadow-2xl shadow-black/40 transition-all duration-200 hover:bg-accent-strong"
+                className="stage-no-drag inline-flex items-center gap-2 rounded-full btn-primary px-6 py-3 text-sm font-semibold"
               >
                 <Play className="h-5 w-5 fill-current" aria-hidden="true" />
                 Assistir Transmissão

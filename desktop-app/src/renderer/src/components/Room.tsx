@@ -228,7 +228,7 @@ export function Room({ room }: { room: RoomController }) {
   }
 
   return (
-    <div className="relative flex h-full flex-col bg-app text-ink">
+    <div className="ambient relative flex h-full flex-col text-ink" data-streams={entries.length > 0 ? '' : undefined}>
       {mobile && room.status !== 'connected' ? (
         <p className="bg-warn/15 px-4 py-2 text-sm text-ink" role="status">
           {STATUS_LABEL[room.status]}
@@ -252,12 +252,12 @@ export function Room({ room }: { room: RoomController }) {
           </button>
         </div>
       ) : null}
-      <div className={`room-chrome flex shrink-0 items-center gap-2 border-b border-white/[0.07] bg-panel/60 px-3 ${mobile ? 'min-h-12 py-1' : 'h-12'}`}>
-        <div className="flex gap-0.5 rounded-full border border-white/[0.07] bg-elevated p-1">
+      <div className={`room-chrome flex shrink-0 items-center gap-2 border-b bar-glass px-3 ${mobile ? 'min-h-12 py-1' : 'h-13'}`}>
+        <div className="flex gap-0.5 rounded-full border border-white/[0.08] bg-white/[0.04] p-1">
           <button
             type="button"
             onClick={() => setLayout('grid')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-all duration-200 ${mobile ? 'h-10' : 'h-8'} ${layout === 'grid' ? 'bg-accent text-on-accent shadow-md shadow-accent/20' : 'text-muted hover:bg-white/[0.06] hover:text-ink'}`}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold ${mobile ? 'h-10' : 'h-8'} ${layout === 'grid' ? 'btn-primary' : 'text-muted transition-colors duration-200 hover:bg-white/[0.06] hover:text-ink'}`}
           >
             <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
             Grade
@@ -265,7 +265,7 @@ export function Room({ room }: { room: RoomController }) {
           <button
             type="button"
             onClick={() => setLayout('focus')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-all duration-200 ${mobile ? 'h-10' : 'h-8'} ${layout === 'focus' ? 'bg-accent text-on-accent shadow-md shadow-accent/20' : 'text-muted hover:bg-white/[0.06] hover:text-ink'}`}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold ${mobile ? 'h-10' : 'h-8'} ${layout === 'focus' ? 'btn-primary' : 'text-muted transition-colors duration-200 hover:bg-white/[0.06] hover:text-ink'}`}
           >
             <Columns2 className="h-3.5 w-3.5" aria-hidden="true" />
             Foco
@@ -274,7 +274,7 @@ export function Room({ room }: { room: RoomController }) {
         {mobile ? <div className="min-w-0 flex-1" /> : (
           <>
             <span className="h-4 w-px bg-white/10" aria-hidden="true" />
-            <div className="flex min-w-0 flex-1 items-center gap-1">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
               {layout === 'grid' ? (
                 <>
                   <button
@@ -282,7 +282,7 @@ export function Room({ room }: { room: RoomController }) {
                     disabled={entries.length === 0}
                     onClick={() => stageRef.current?.organize('grid')}
                     title="Auto-organizar"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm text-muted transition-all duration-200 hover:bg-white/[0.06] hover:text-ink disabled:opacity-40"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full btn-soft px-3.5 text-sm text-muted enabled:hover:text-ink disabled:opacity-50"
                   >
                     <WandSparkles className="h-3.5 w-3.5" aria-hidden="true" />
                     Auto-organizar
@@ -292,7 +292,7 @@ export function Room({ room }: { room: RoomController }) {
                     disabled={entries.length === 0}
                     onClick={() => stageRef.current?.organize('grid')}
                     title="Lado a Lado"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm text-muted transition-all duration-200 hover:bg-white/[0.06] hover:text-ink disabled:opacity-40"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full btn-soft px-3.5 text-sm text-muted enabled:hover:text-ink disabled:opacity-50"
                   >
                     <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
                     Lado a Lado
@@ -302,7 +302,7 @@ export function Room({ room }: { room: RoomController }) {
                     disabled={!hasScreen || !hasWebcam}
                     onClick={() => stageRef.current?.organize('corner')}
                     title="Destaque + Canto"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm text-muted transition-all duration-200 hover:bg-white/[0.06] hover:text-ink disabled:opacity-40"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full btn-soft px-3.5 text-sm text-muted enabled:hover:text-ink disabled:opacity-50"
                   >
                     <PictureInPicture className="h-3.5 w-3.5" aria-hidden="true" />
                     Destaque + Canto
@@ -326,7 +326,7 @@ export function Room({ room }: { room: RoomController }) {
                       setCameraRail(id)
                       writeCameraRail(id)
                     }}
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-200 ${cameraRail === id ? 'bg-accent/15 text-accent ring-1 ring-accent/30' : 'text-muted hover:bg-white/[0.06] hover:text-ink'}`}
+                    className={`inline-flex h-9 w-9 items-center justify-center rounded-full btn-soft ${cameraRail === id ? 'btn-toggled' : 'text-muted hover:text-ink'}`}
                   >
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -340,7 +340,7 @@ export function Room({ room }: { room: RoomController }) {
           onClick={() => setSidebarOpen((open) => !open)}
           aria-pressed={sidebarOpen}
           title={sidebarOpen ? 'Recolher a lista da sala' : 'Mostrar a lista da sala'}
-          className={`relative inline-flex items-center gap-1.5 rounded-xl px-3 text-sm text-muted transition-all duration-200 hover:bg-white/[0.06] hover:text-ink ${mobile ? 'h-11' : 'h-9'}`}
+          className={`relative inline-flex items-center gap-1.5 rounded-full btn-soft px-3.5 text-sm text-muted hover:text-ink ${mobile ? 'h-11' : 'h-9'}`}
         >
           {sidebarOpen ? <PanelRightClose className="h-4 w-4" aria-hidden="true" /> : <PanelRight className="h-4 w-4" aria-hidden="true" />}
           <span>{peopleCount}</span>

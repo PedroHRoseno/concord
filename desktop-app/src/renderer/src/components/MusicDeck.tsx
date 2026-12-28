@@ -90,16 +90,16 @@ export function MusicDeck({ state, selfId, busy, blocked, volume, muted, onAdd, 
   }
 
   const card = (
-    <section aria-label="Jukebox" className="relative mx-3 mb-2 shrink-0 overflow-hidden rounded-2xl border border-white/[0.07] bg-elevated px-3 py-3 shadow-xl shadow-black/30">
+    <section aria-label="Jukebox" className="relative mx-3 mb-2 shrink-0 overflow-hidden rounded-2xl glass px-3 py-3">
       {blocked && current ? (
         <SyncOverlay onResume={onResume} className="absolute inset-0 z-10 flex items-center justify-center bg-accent px-3 text-center text-xs font-semibold leading-snug text-on-accent" />
       ) : null}
       <div inert={blocked && current ? true : undefined}>
-        <div className="flex items-start gap-2">
+        <div className="flex items-start gap-2.5">
           {current?.artwork ? (
             <img src={current.artwork} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" />
           ) : (
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/15 text-accent">
               <Music className="h-5 w-5" aria-hidden="true" />
             </span>
           )}
@@ -127,7 +127,7 @@ export function MusicDeck({ state, selfId, busy, blocked, volume, muted, onAdd, 
               type="button"
               onClick={owner ? onForce : onVote}
               disabled={!owner && voted}
-              className="inline-flex h-9 min-w-0 items-center gap-1 rounded-xl bg-white/[0.06] px-2.5 text-xs font-semibold text-ink ring-1 ring-white/10 transition-all duration-200 hover:bg-white/[0.12] disabled:opacity-50"
+              className="inline-flex h-9 min-w-0 items-center gap-1 rounded-xl btn-soft px-3 text-xs font-semibold disabled:opacity-50"
             >
               <SkipForward className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{owner ? 'Pular' : voted ? 'Voto enviado' : `Pular ${votes.length}/${needed}`}</span>
@@ -149,7 +149,7 @@ export function MusicDeck({ state, selfId, busy, blocked, volume, muted, onAdd, 
           <button
             type="button"
             onClick={() => setQueueOpen(true)}
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-white/[0.06] px-2.5 text-xs font-semibold text-ink ring-1 ring-white/10 transition-all duration-200 hover:bg-white/[0.12]"
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl btn-soft px-3 text-xs font-semibold"
           >
             <ListMusic className="h-3.5 w-3.5" aria-hidden="true" />
             Fila{queue.length > 0 ? ` ${queue.length}` : ''}
@@ -185,7 +185,7 @@ export function MusicDeck({ state, selfId, busy, blocked, volume, muted, onAdd, 
               <button
                 type="submit"
                 disabled={busy || searching || !draft.trim()}
-                className="inline-flex h-10 items-center gap-1 rounded-lg bg-accent px-3 text-sm font-semibold text-on-accent disabled:opacity-40"
+                className="inline-flex h-10 items-center gap-1 rounded-full btn-primary px-4 text-sm font-semibold disabled:opacity-40"
               >
                 {canSearch && !looksLikeLink(draft.trim()) ? <Search className="h-4 w-4" aria-hidden="true" /> : null}
                 {busy || searching ? '...' : canSearch && !looksLikeLink(draft.trim()) ? 'Buscar' : 'Adicionar'}

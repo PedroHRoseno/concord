@@ -94,6 +94,14 @@ input[type='range'] {
   accent-color: #2dd4bf;
 }
 
+/* Só nos controles: no documento inteiro, isto pintaria o fundo das janelas transparentes. */
+input[type='range'],
+input[type='checkbox'],
+input[type='radio'],
+select {
+  color-scheme: dark;
+}
+
 summary::-webkit-details-marker {
   display: none;
 }
@@ -171,6 +179,133 @@ body.live-fullscreen .titlebar-drag {
   animation: concord-rise 200ms ease-out;
 }
 
+/*
+ * Acabamento do Concord: luz ambiente, vidro e botões. Fica na camada de componentes
+ * para que as utilitárias do Tailwind (tamanho, cantos, estados) sempre vençam.
+ */
+@layer components {
+  .ambient {
+    background-color: var(--color-app);
+    background-image:
+      radial-gradient(42% 52% at 12% 20%, rgba(20, 160, 146, 0.2), transparent 72%),
+      radial-gradient(38% 44% at 10% 92%, rgba(16, 170, 150, 0.14), transparent 72%),
+      radial-gradient(40% 54% at 66% 34%, rgba(14, 116, 160, 0.2), transparent 72%),
+      radial-gradient(44% 50% at 64% 100%, rgba(37, 84, 190, 0.2), transparent 72%);
+  }
+
+  .bar-glass {
+    background: linear-gradient(90deg, rgba(38, 52, 72, 0.62), rgba(30, 41, 59, 0.5));
+    border-color: rgba(255, 255, 255, 0.06);
+  }
+
+  .glass {
+    background: linear-gradient(155deg, rgba(148, 170, 196, 0.13), rgba(100, 116, 139, 0.08));
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  .glass-hover {
+    transition:
+      background-color 200ms ease-out,
+      border-color 200ms ease-out;
+  }
+
+  .btn-primary,
+  .btn-soft,
+  .btn-danger {
+    border: 1px solid transparent;
+    transition:
+      background-color 200ms ease-out,
+      border-color 200ms ease-out,
+      color 200ms ease-out,
+      box-shadow 200ms ease-out,
+      filter 200ms ease-out,
+      transform 200ms ease-out;
+  }
+
+  .btn-primary {
+    background: linear-gradient(100deg, #4fdcc4, #3eb0d6) border-box;
+    color: var(--color-on-accent);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      0 8px 26px -8px rgba(62, 190, 210, 0.42);
+  }
+
+  .btn-soft {
+    background-color: rgba(148, 170, 196, 0.12);
+    border-color: rgba(255, 255, 255, 0.08);
+    color: var(--color-ink);
+  }
+
+  .btn-danger {
+    background: linear-gradient(160deg, #e25c5c, #cf4141) border-box;
+    color: #fff;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 8px 22px -10px rgba(226, 92, 92, 0.5);
+  }
+
+  .btn-toggled {
+    background-color: rgba(45, 212, 191, 0.12);
+    border-color: rgba(77, 214, 205, 0.6);
+    color: var(--color-accent);
+    box-shadow: 0 0 18px -4px rgba(45, 212, 191, 0.35);
+  }
+
+  @media (hover: hover) {
+    .glass-hover:hover {
+      background-color: rgba(148, 170, 196, 0.08);
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.06);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.32),
+        0 10px 32px -8px rgba(62, 190, 210, 0.55);
+    }
+
+    .btn-soft:hover:not(:disabled) {
+      background-color: rgba(148, 170, 196, 0.2);
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
+
+    .btn-toggled:hover:not(:disabled) {
+      background-color: rgba(45, 212, 191, 0.18);
+      border-color: rgba(77, 214, 205, 0.75);
+    }
+  }
+
+  .avatar-fill {
+    background: linear-gradient(150deg, #1d6a70, #35386b);
+  }
+
+  /* O anel encosta na foto. Só o avatar de inicial ganha o respiro escuro por dentro. */
+  .avatar-halo {
+    box-shadow:
+      0 0 0 2px #38c3cc,
+      0 0 22px -2px rgba(45, 200, 210, 0.38);
+  }
+
+  .avatar-halo.avatar-fill {
+    box-shadow:
+      inset 0 0 0 4px #14202d,
+      0 0 0 2px #38c3cc,
+      0 0 22px -2px rgba(45, 200, 210, 0.38);
+  }
+}
+
+/* Com vídeo no palco o desfoque sai: o fundo atrás do vidro já é liso, e a GPU fica para o jogo. */
+[data-streams] .glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .hero-glow {
   background:
     radial-gradient(120% 140% at 0% 0%, rgba(45, 212, 191, 0.22), transparent 55%),
@@ -180,10 +315,9 @@ body.live-fullscreen .titlebar-drag {
 
 .edge-glow {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 0 0 1px rgba(45, 212, 191, 0.14),
-    0 24px 60px -20px rgba(45, 212, 191, 0.18),
-    0 20px 40px rgba(0, 0, 0, 0.4);
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 24px 60px -24px rgba(45, 180, 200, 0.18),
+    0 20px 44px -12px rgba(0, 0, 0, 0.38);
 }
 
 /*

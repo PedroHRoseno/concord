@@ -384,26 +384,27 @@ export const Stage = forwardRef<StageHandle, StageProps>(function Stage(
   if (entries.length === 0) {
     const count = people.length
     return (
-      <div className="flex h-full min-h-0 items-center justify-center overflow-hidden px-6">
-        <div className="edge-glow flex w-full max-w-xl flex-col items-center rounded-2xl border border-accent/15 bg-elevated/90 px-8 py-10 text-center">
-          <img src={logoFull} alt="Concord" className="mb-7 w-32 opacity-90" />
-          <div className="flex flex-wrap items-center justify-center gap-3">
+      <div className="flex h-full min-h-0 overflow-y-auto px-4 py-4 md:px-6">
+        <div className="glass edge-glow m-auto flex w-full max-w-2xl flex-col items-center rounded-[28px] px-6 py-9 text-center md:px-10 [@media(max-height:740px)]:py-5">
+          <img src={logoFull} alt="Concord" className="mb-7 w-36 opacity-95 [@media(max-height:740px)]:mb-4 [@media(max-height:740px)]:w-24" />
+          <div className="flex flex-wrap items-center justify-center gap-4">
             {people.slice(0, 8).map((person) => (
-              <span key={person.peerId} className="rounded-full p-0.5 ring-2 ring-accent/30">
-                <Avatar name={person.name} src={person.avatar} accent={person.accent} peerId={person.peerId} size="lg" />
+              <span key={person.peerId} className="relative inline-flex" title={person.name}>
+                <Avatar name={person.name} src={person.avatar} accent={person.accent} peerId={person.peerId} size="xl" halo />
+                <span className="absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full bg-[#38c3cc] ring-2 ring-[#1a2532]" aria-hidden="true" />
               </span>
             ))}
           </div>
-          <h2 className="mt-6 text-2xl font-bold tracking-tight text-ink">{roomLabel}</h2>
-          <p className="mt-2 text-sm text-muted">
+          <h2 className="mt-6 text-2xl font-bold tracking-tight text-ink [@media(max-height:740px)]:mt-4">{roomLabel}</h2>
+          <p className="mt-2 text-sm text-muted [@media(max-height:740px)]:mt-1">
             {count === 1 ? 'Você está na call.' : `${count} amigos estão na call.`}
           </p>
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3 [@media(max-height:740px)]:mt-4">
             {canShare ? (
               <button
                 type="button"
                 onClick={onShare}
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-on-accent shadow-xl shadow-accent/20 transition-all duration-200 hover:bg-accent-strong active:scale-95"
+                className="inline-flex h-12 items-center gap-2.5 rounded-full btn-primary px-6 text-sm font-bold active:scale-95"
               >
                 <MonitorUp className="h-5 w-5" aria-hidden="true" />
                 Compartilhar minha tela
@@ -412,7 +413,7 @@ export const Stage = forwardRef<StageHandle, StageProps>(function Stage(
             <button
               type="button"
               onClick={onCamera}
-              className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-5 text-sm font-semibold text-ink transition-all duration-200 hover:bg-white/[0.12] active:scale-95"
+              className="inline-flex h-12 items-center gap-2.5 rounded-full btn-soft px-6 text-sm font-semibold active:scale-95"
             >
               <Video className="h-5 w-5" aria-hidden="true" />
               Ligar minha câmera

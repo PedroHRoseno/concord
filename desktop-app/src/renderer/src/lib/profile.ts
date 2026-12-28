@@ -1,3 +1,4 @@
+import { avatarCrop } from '@renderer/lib/avatar-crop'
 import type { PublicProfile, UserProfile } from '@renderer/types'
 
 const PROFILE_KEY = 'screenshare.profile'
@@ -5,6 +6,9 @@ const NAME_KEY = 'screenshare.displayName'
 export const AVATAR_LIMIT = 12_000
 export const ACCENT_COLORS = ['#2DD4BF', '#5865F2', '#ED4245', '#57F287', '#FEE75C', '#EB459E', '#F0B232']
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/
+const AVATAR_SIDE = 128
+/** Fundo de fotos com partes transparentes, para o círculo sair sempre cheio. */
+const AVATAR_BACKDROP = '#1b3a47'
 
 export function emptyProfile(displayName = ''): UserProfile {
   return { displayName, avatarDataUrl: '', accentColor: '#2DD4BF', customStatus: '' }
@@ -62,19 +66,24 @@ export function cropAvatar(file: File): Promise<string> {
     const url = URL.createObjectURL(file)
     image.onload = () => {
       const canvas = document.createElement('canvas')
-      canvas.width = 96
-      canvas.height = 96
+      canvas.width = AVATAR_SIDE
+      canvas.height = AVATAR_SIDE
       const context = canvas.getContext('2d')
       if (!context) {
         URL.revokeObjectURL(url)
         reject(new Error('Não foi possível preparar a foto.'))
         return
       }
-      const side = Math.min(image.width, image.height)
-      const sx = (image.width - side) / 2
-      const sy = (image.height - side) / 2
-      context.drawImage(image, sx, sy, side, side, 0, 0, 96, 96)
-      const data = canvas.toDataURL('image/webp', 0.75)
+      const crop = avatarCrop(image)
+      context.fillStyle = AVATAR_BACKDROP
+      context.fillRect(0, 0, AVATAR_SIDE, AVATAR_SIDE)
+      context.imageSmoothingQuality = 'high'
+      context.drawImage(image, crop.x, crop.y, crop.side, crop.side, 0, 0, AVATAR_SIDE, AVATAR_SIDE)
+      let data = canvas.toDataURL('image/webp', 0.8)
+      for (const quality of [0.65, 0.5, 0.35]) {
+        if (data.length <= AVATAR_LIMIT) break
+        data = canvas.toDataURL('image/webp', quality)
+      }
       URL.revokeObjectURL(url)
       if (data.length > AVATAR_LIMIT) reject(new Error('A foto ficou grande demais. Escolha outra.'))
       else resolve(data)

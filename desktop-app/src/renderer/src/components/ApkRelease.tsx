@@ -72,7 +72,7 @@ export function DownloadApkButton() {
     <button
       type="button"
       onClick={() => openLink(release.url)}
-      className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-3 text-xs font-medium text-muted transition-all duration-200 hover:bg-white/[0.12] hover:text-ink"
+      className="inline-flex h-8 items-center gap-1.5 rounded-full btn-soft px-3.5 text-xs font-medium text-muted hover:text-ink"
     >
       <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
       APK Android
