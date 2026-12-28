@@ -9,6 +9,9 @@ import {
   playViewerJoinedMyStreamSound
 } from '@renderer/utils/soundEffects'
 import { applyVideoEncoding, preferOpus, preferVideoCodecs, tuneOpus, tuneOpusVoice } from '@renderer/lib/sdp'
+import { readHostStats, type StreamStats } from '@renderer/lib/stats'
+import { readSharedEncoder } from '@renderer/lib/capture-prefs'
+import { EncodeFanout, encodeShareSupported, type ShareLimits } from '@renderer/lib/encode-share'
 import { SignalingClient } from '@renderer/lib/signaling'
 import { isMobile } from '@renderer/lib/platform'
 import {
@@ -77,6 +80,9 @@ interface LocalPub {
   stream: MediaStream
   settings: CaptureSettings
   gen: number
+  /** Encoder único da tela. `null` quando cada conexão usa o próprio. */
+  fanout: EncodeFanout | null
+  readStats: () => Promise<StreamStats | null>
 }
 
 interface PeerLink {
@@ -110,6 +116,31 @@ async function encodePreview(canvas: OffscreenCanvas, quality: number): Promise<
     reader.onerror = () => resolve('')
     reader.readAsDataURL(blob)
   })
+}
+
+/**
+ * Liga um <video> só pelo tempo de uma foto. Deixá-lo tocando entre uma miniatura e outra
+ * fazia o Chromium compor a captura inteira a 60 fps ao lado do jogo.
+ */
+async function grabFrame(stream: MediaStream, width: number): Promise<ImageBitmap | null> {
+  const video = document.createElement('video')
+  video.muted = true
+  video.playsInline = true
+  try {
+    const ready = new Promise<boolean>((resolve) => {
+      video.addEventListener('loadeddata', () => resolve(true), { once: true })
+      window.setTimeout(() => resolve(false), 4000)
+    })
+    video.srcObject = stream
+    void video.play().catch(() => undefined)
+    if (!(await ready) || video.videoWidth < 2) return null
+    const height = Math.max(1, Math.round((video.videoHeight / video.videoWidth) * width))
+    return await createImageBitmap(video, { resizeWidth: width, resizeHeight: height, resizeQuality: 'medium' })
+  } catch {
+    return null
+  } finally {
+    video.srcObject = null
+  }
 }
 
 function groupWatchers(
@@ -148,7 +179,6 @@ export class MeshSession {
   private previews = new Map<string, string>()
   private slotByStream = new Map<string, string>()
   private previewTimer: number | null = null
-  private previewVideo: HTMLVideoElement | null = null
   private lastPreviewImage = ''
   private lastPreviewStreamId = ''
   private hostJobs = new Map<string, Promise<void>>()
@@ -314,6 +344,8 @@ export class MeshSession {
       const link = this.links.get(key)
       if (link?.role === 'host' && link.streamId === streamId) this.closeLink(key)
     }
+    current.fanout?.close()
+    current.fanout = null
     current.stream.getTracks().forEach((track) => track.stop())
     if (streamType === 'screen') this.stopPreviewLoop()
     if (streamType === 'screen' || streamType === 'webcam') playStreamStopSound()
@@ -388,7 +420,15 @@ export class MeshSession {
   }
 
   private begin(streamId: string, streamType: StreamType, stream: MediaStream, settings: CaptureSettings): void {
-    const pub: LocalPub = { streamId, streamType, stream, settings, gen: 1 }
+    const pub: LocalPub = {
+      streamId,
+      streamType,
+      stream,
+      settings,
+      gen: 1,
+      fanout: null,
+      readStats: () => this.hostStats(streamId)
+    }
     this.locals.set(streamId, pub)
     this.prepareVideo(stream, settings)
     this.bindEnded(pub)
@@ -398,9 +438,29 @@ export class MeshSession {
       this.setCaptureActive(true)
       playStreamStartSound()
     }
-    if (streamType === 'screen') this.ensurePreviewLoop(stream, streamId)
+    if (streamType === 'screen') {
+      this.ensurePreviewLoop(streamId)
+      if (readSharedEncoder()) void this.openFanout(pub)
+    }
     this.emitLocals()
     this.emit()
+  }
+
+  private async openFanout(pub: LocalPub): Promise<void> {
+    if (!(await encodeShareSupported())) return
+    const video = pub.stream.getVideoTracks()[0]
+    if (!video || this.disposed || this.locals.get(pub.streamId) !== pub) return
+    pub.fanout = new EncodeFanout(video, this.shareLimits(pub.settings))
+    for (const link of this.links.values()) this.joinFanout(link)
+  }
+
+  private joinFanout(link: PeerLink): void {
+    if (link.role !== 'host' || !link.videoSender || link.pc.connectionState !== 'connected') return
+    this.locals.get(link.streamId)?.fanout?.add(link.key, link.pc, link.videoSender)
+  }
+
+  private shareLimits(settings: CaptureSettings): ShareLimits {
+    return { maxBitrate: settings.maxBitrate, maxFramerate: settings.fps, contentHint: settings.contentHint }
   }
 
   private mediaLocals(): number {
@@ -422,10 +482,15 @@ export class MeshSession {
     this.bindEnded(previous)
     const video = stream.getVideoTracks()[0] ?? null
     const audio = this.sendableAudio(stream)
+    const { fanout } = previous
+    if (fanout && video) {
+      fanout.setLimits(this.shareLimits(settings))
+      await fanout.setTrack(video)
+    }
     for (const link of this.links.values()) {
       if (link.role !== 'host' || link.streamId !== previous.streamId) continue
       try {
-        if (link.videoSender && video) await link.videoSender.replaceTrack(video)
+        if (link.videoSender && video && !fanout?.has(link.key)) await link.videoSender.replaceTrack(video)
         if (link.audioSender) await link.audioSender.replaceTrack(audio)
         await this.tuneSender(link, previous)
       } catch (error) {
@@ -434,7 +499,7 @@ export class MeshSession {
       }
     }
     old.getTracks().forEach((track) => track.stop())
-    if (previous.streamType === 'screen') this.ensurePreviewLoop(stream, previous.streamId)
+    if (previous.streamType === 'screen') this.ensurePreviewLoop(previous.streamId)
     const meta = toStreamMeta(settings, previous.streamId, previous.streamType)
     this.socket.send({ type: 'stream-meta', streamId: previous.streamId, meta })
     this.emitLocals()
@@ -1078,6 +1143,7 @@ export class MeshSession {
       if (pc.connectionState === 'connected' && link.role === 'host') {
         const pub = this.locals.get(options.streamId)
         if (pub) void this.tuneSender(link, pub)
+        this.joinFanout(link)
       }
       this.noteIce(link)
       this.emit()
@@ -1186,6 +1252,7 @@ export class MeshSession {
     const link = this.links.get(key)
     if (!link) return
     this.links.delete(key)
+    if (link.role === 'host') this.locals.get(link.streamId)?.fanout?.remove(key)
     if (link.role === 'viewer' && link.streamId.endsWith(':voice')) detachRemoteVoice(link.broadcasterId)
     link.pc.onconnectionstatechange = null
     link.pc.oniceconnectionstatechange = null
@@ -1211,10 +1278,18 @@ export class MeshSession {
     return this.ownerOf(streamId)?.streams.get(streamId)
   }
 
-  private hostPc(streamId: string): RTCPeerConnection | null {
-    const hosts = [...this.links.values()].filter((link) => link.role === 'host' && link.streamId === streamId)
-    const live = hosts.find((link) => link.pc.connectionState === 'connected')
-    return (live ?? hosts[0])?.pc ?? null
+  private async hostStats(streamId: string): Promise<StreamStats | null> {
+    const pub = this.locals.get(streamId)
+    const hosts = [...this.links.values()].filter(
+      (link) => link.role === 'host' && link.streamId === streamId && link.pc.connectionState === 'connected'
+    )
+    if (!pub || hosts.length === 0) return null
+    const { fanout } = pub
+    return await readHostStats(
+      hosts.map((link) => ({ pc: link.pc, shared: fanout?.isShared(link.key) ?? false })),
+      (await fanout?.stats()) ?? null,
+      pub.settings.maxBitrate
+    )
   }
 
   private emitLocals(): void {
@@ -1226,7 +1301,7 @@ export class MeshSession {
       meta: toStreamMeta(pub.settings, pub.streamId, pub.streamType),
       media: pub.stream,
       watchers: (this.localWatchers.get(pub.streamId) ?? []).map((watcher) => this.presentWatcher(watcher)),
-      pc: this.hostPc(pub.streamId),
+      readStats: pub.readStats,
       reconnecting: this.streamRecovering(pub.streamId)
     }))
     this.events.onLocals(publications)
@@ -1345,17 +1420,7 @@ export class MeshSession {
     }, 400)
   }
 
-  private ensurePreviewLoop(stream: MediaStream, streamId: string): void {
-    if (!this.previewVideo) {
-      const video = document.createElement('video')
-      video.muted = true
-      video.playsInline = true
-      this.previewVideo = video
-    }
-    if (this.previewVideo.srcObject !== stream) {
-      this.previewVideo.srcObject = stream
-      void this.previewVideo.play().catch(() => undefined)
-    }
+  private ensurePreviewLoop(streamId: string): void {
     if (this.previewTimer !== null) return
     const tick = (): void => {
       void this.capturePreview(streamId)
@@ -1369,23 +1434,17 @@ export class MeshSession {
     this.previewTimer = null
     this.lastPreviewImage = ''
     this.lastPreviewStreamId = ''
-    if (this.previewVideo) this.previewVideo.srcObject = null
   }
 
   private async capturePreview(streamId: string): Promise<void> {
-    const video = this.previewVideo
     const pub = this.locals.get(streamId)
-    if (!video || !pub || pub.streamType !== 'screen' || video.readyState < 2 || video.videoWidth < 2) return
+    if (!pub || pub.streamType !== 'screen') return
     const width = 480
-    const height = Math.max(1, Math.round((video.videoHeight / video.videoWidth) * width))
     // A miniatura vai para um OffscreenCanvas e o WebP é gerado com convertToBlob, que
     // codifica fora da thread principal: o snapshot não compete com a transmissão.
-    let bitmap: ImageBitmap
-    try {
-      bitmap = await createImageBitmap(video, { resizeWidth: width, resizeHeight: height, resizeQuality: 'medium' })
-    } catch {
-      return
-    }
+    const bitmap = await grabFrame(pub.stream, width)
+    if (!bitmap) return
+    const height = bitmap.height
     const canvas = new OffscreenCanvas(width, height)
     const context = canvas.getContext('2d')
     if (!context) {

@@ -20,49 +20,26 @@ import { ProfileFields } from '@renderer/components/ProfileFields'
 import { useMobileLayout } from '@renderer/lib/platform'
 import { useRoomDirectory } from '@renderer/lib/room-directory'
 import { readProfile, writeProfile } from '@renderer/lib/profile'
+import {
+  initialSignalingUrl,
+  PINNED_ROOMS,
+  readStorage,
+  savedInput,
+  savedSession,
+  STORAGE_NAME,
+  STORAGE_ROOM,
+  STORAGE_TURN_CRED,
+  STORAGE_TURN_URLS,
+  STORAGE_TURN_USER,
+  STORAGE_URL,
+  writeStorage
+} from '@renderer/lib/saved-session'
 import type { LobbyInput, RoomCard, UserProfile } from '@renderer/types'
 
-const STORAGE_NAME = 'screenshare.displayName'
-const STORAGE_ROOM = 'screenshare.roomId'
-const STORAGE_URL = 'screenshare.signalingUrl'
-const STORAGE_TURN_URLS = 'screenshare.turn.urls'
-const STORAGE_TURN_USER = 'screenshare.turn.username'
-const STORAGE_TURN_CRED = 'screenshare.turn.credential'
 const STORAGE_AUTO = 'screenshare.autoJoin'
 const STORAGE_SIDEBAR = 'concord.lobbySidebar'
 const MANUAL_DISCONNECT = 'concord.manualDisconnect'
 const DEFAULT_ROOM = 'sala-principal'
-const DEFAULT_SIGNALING_URL = 'wss://concord-production-c4a3.up.railway.app'
-function readStorage(key: string, fallback: string): string {
-  try {
-    return localStorage.getItem(key) ?? fallback
-  } catch {
-    return fallback
-  }
-}
-
-function writeStorage(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value)
-  } catch {
-    // A sala continua utilizável se o armazenamento estiver bloqueado.
-  }
-}
-
-function productionSignalingUrl(): string | null {
-  const built = import.meta.env.VITE_SIGNALING_URL
-  if (typeof built === 'string' && (built.startsWith('ws://') || built.startsWith('wss://'))) return built
-  return null
-}
-
-function initialSignalingUrl(): string {
-  const stored = readStorage(STORAGE_URL, '')
-  const production = productionSignalingUrl()
-  if (import.meta.env.DEV && production) return production
-  if (stored.startsWith('ws://') || stored.startsWith('wss://')) return stored
-  if (production) return production
-  return DEFAULT_SIGNALING_URL
-}
 
 function shouldAutoJoin(): boolean {
   try {
@@ -74,20 +51,15 @@ function shouldAutoJoin(): boolean {
   return Boolean(saved) && readStorage(STORAGE_AUTO, '1') !== '0'
 }
 
-function savedSession(): { displayName: string; roomId: string } | null {
-  const displayName = readStorage(STORAGE_NAME, '').trim()
-  const roomId = readStorage(STORAGE_ROOM, '').trim()
-  if (!displayName || !roomId) return null
-  return { displayName, roomId }
-}
-
 interface LobbyProps {
   error: string | null
   onJoin: (input: LobbyInput) => void
   onDismissError: () => void
+  /** Lista de salas, para quem precisa dela fora do lobby. */
+  onRooms?: (rooms: RoomCard[]) => void
 }
 
-export function Lobby({ error, onJoin, onDismissError }: LobbyProps) {
+export function Lobby({ error, onJoin, onDismissError, onRooms }: LobbyProps) {
   const [profile, setProfile] = useState<UserProfile>(() => readProfile())
   const [displayName, setDisplayName] = useState(() => readProfile().displayName)
   const [roomId, setRoomId] = useState(() => readStorage(STORAGE_ROOM, DEFAULT_ROOM))
@@ -102,7 +74,13 @@ export function Lobby({ error, onJoin, onDismissError }: LobbyProps) {
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const mobile = useMobileLayout()
   const [splash, setSplash] = useState(shouldAutoJoin)
-  const rooms = useRoomDirectory(signalingUrl, !splash)
+  /** Aberto na bandeja junto com o Windows: só observa as salas até a janela aparecer. */
+  const [observing, setObserving] = useState(false)
+  const rooms = useRoomDirectory(signalingUrl, !splash || observing)
+
+  useEffect(() => {
+    if (rooms.length > 0) onRooms?.(rooms)
+  }, [rooms, onRooms])
 
   useEffect(() => {
     if (readStorage(STORAGE_NAME, '').trim()) return
@@ -139,18 +117,25 @@ export function Lobby({ error, onJoin, onDismissError }: LobbyProps) {
     }
     const saved = savedSession()
     if (!saved || readStorage(STORAGE_AUTO, '1') === '0') return
-    const storedProfile = readProfile()
-    onJoin({
-      displayName: saved.displayName,
-      profile: { ...storedProfile, displayName: saved.displayName },
-      roomId: saved.roomId,
-      signalingUrl: initialSignalingUrl(),
-      turn: {
-        urls: readStorage(STORAGE_TURN_URLS, ''),
-        username: readStorage(STORAGE_TURN_USER, ''),
-        credential: readStorage(STORAGE_TURN_CRED, '')
-      }
-    })
+    const bridge = window.electronAPI
+    if (!bridge?.isWindowHidden) {
+      onJoin(savedInput(saved))
+      return
+    }
+    let done = false
+    const settle = (hidden: boolean): void => {
+      if (done) return
+      setObserving(hidden)
+      if (hidden) return
+      done = true
+      onJoin(savedInput(saved))
+    }
+    const stop = bridge.onWindowHidden?.(settle)
+    void bridge.isWindowHidden().then(settle)
+    return () => {
+      done = true
+      stop?.()
+    }
   }, [onJoin])
 
   function toggleCollapsed(): void {
@@ -615,11 +600,11 @@ export function Lobby({ error, onJoin, onDismissError }: LobbyProps) {
 
 type LobbyView = 'home' | 'join' | 'settings'
 
-const PLACEHOLDER_ROOMS: RoomCard[] = [
-  { roomId: 'geral', label: 'Sala geral', members: [], activity: { screens: [], cameras: 0 } },
-  { roomId: 'jogatina', label: 'Jogatina', members: [], activity: { screens: [], cameras: 0 } },
-  { roomId: 'afk', label: 'AFK', members: [], activity: { screens: [], cameras: 0 } }
-]
+const PLACEHOLDER_ROOMS: RoomCard[] = PINNED_ROOMS.map((pin) => ({
+  ...pin,
+  members: [],
+  activity: { screens: [], cameras: 0 }
+}))
 
 function pickHero(rooms: RoomCard[]): RoomCard {
   let best = rooms[0]

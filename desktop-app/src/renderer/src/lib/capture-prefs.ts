@@ -4,6 +4,7 @@ const RESOLUTION_KEY = 'screenshare.capture.resolution'
 const FPS_KEY = 'screenshare.capture.fps'
 const BITRATE_KEY = 'screenshare.capture.bitrate'
 const WEBCAM_KEY = 'screenshare.video.device'
+const SHARED_ENCODER_KEY = 'screenshare.capture.sharedEncoder'
 
 function read(key: string): string {
   try {
@@ -39,6 +40,15 @@ export function writeCapturePrefs(resolution: ResolutionPreset, fps: 30 | 60, bi
   write(RESOLUTION_KEY, resolution)
   write(FPS_KEY, String(fps))
   write(BITRATE_KEY, String(bitrate))
+}
+
+/** Um encode só para todos que assistem. Ligado por padrão; vale a partir da próxima live. */
+export function readSharedEncoder(): boolean {
+  return read(SHARED_ENCODER_KEY) !== '0'
+}
+
+export function writeSharedEncoder(enabled: boolean): void {
+  write(SHARED_ENCODER_KEY, enabled ? '1' : '0')
 }
 
 export function readWebcamDeviceId(): string {

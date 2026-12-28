@@ -5,7 +5,8 @@ import { DownloadApkButton } from '@renderer/components/ApkRelease'
 import { Avatar } from '@renderer/components/Avatar'
 import { ProfileFields } from '@renderer/components/ProfileFields'
 import { UpdateDialog, type UpdateStatus } from '@renderer/components/UpdateDialog'
-import { readCaptureBitrate, readCaptureFps, readCaptureResolution, readWebcamDeviceId, writeCapturePrefs, writeWebcamDeviceId } from '@renderer/lib/capture-prefs'
+import { readCaptureBitrate, readCaptureFps, readCaptureResolution, readSharedEncoder, readWebcamDeviceId, writeCapturePrefs, writeSharedEncoder, writeWebcamDeviceId } from '@renderer/lib/capture-prefs'
+import { encodeShareSupported } from '@renderer/lib/encode-share'
 import { readPreviews, writePreviews } from '@renderer/lib/chat'
 import { applySink, listOutputDevices, readDiscordClientId, readSinkId, writeDiscordClientId, writeSinkId } from '@renderer/lib/playback'
 import { canShareScreen, hasHotkeys, hasUpdater, isElectron, useMobileLayout } from '@renderer/lib/platform'
@@ -13,6 +14,7 @@ import { ensureVoiceOutput, isVoicePublished, releaseVoiceCapture, useVoiceProce
 import { attachLocalMeter, detachLocalMeter, listInputDevices, readInputDeviceId, useMicLevel, useOutputVolume, writeInputDeviceId, writeOutputVolume } from '@renderer/lib/voice'
 import { previewSound, readSoundPrefs, writeSoundEnabled, writeSoundVolume, type SoundPreview } from '@renderer/utils/soundEffects'
 import { RESOLUTION_OPTIONS, VIDEO_BITRATES, type ResolutionPreset, type UserProfile } from '@renderer/types'
+import type { AutostartState, DiscordButtonState } from '../../../preload/index'
 
 export type SettingsSection = 'profile' | 'voice' | 'video' | 'sounds' | 'hotkeys' | 'appearance' | 'about'
 
@@ -369,6 +371,113 @@ function VoicePanel({ voiceLive, onApplyVoice }: { voiceLive: boolean; onApplyVo
   )
 }
 
+function SharedEncoderToggle() {
+  const [supported, setSupported] = useState(false)
+  const [enabled, setEnabled] = useState(readSharedEncoder)
+  useEffect(() => {
+    void encodeShareSupported().then(setSupported)
+  }, [])
+  if (!supported) return null
+  return (
+    <div className="mt-5">
+      <label className="flex items-center justify-between gap-3 text-sm text-ink">
+        Um encoder só para todos que assistem
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={(event) => {
+            setEnabled(event.target.checked)
+            writeSharedEncoder(event.target.checked)
+          }}
+          className="h-4 w-4 accent-accent"
+        />
+      </label>
+      <p className="mt-1 text-xs text-muted">
+        Com duas ou mais pessoas na live, tira menos FPS do jogo. Se a imagem travar para alguém, desligue. Vale a partir da próxima transmissão.
+      </p>
+    </div>
+  )
+}
+
+function AutostartToggle() {
+  const [state, setState] = useState<AutostartState | null>(null)
+  useEffect(() => {
+    void window.electronAPI?.getAutostart?.().then(setState).catch(() => undefined)
+  }, [])
+  if (!state?.supported) return null
+  return (
+    <div className="mt-6">
+      <label className="flex items-center justify-between gap-3 text-sm text-ink">
+        Abrir com o Windows
+        <input
+          type="checkbox"
+          checked={state.enabled}
+          onChange={(event) => void window.electronAPI?.setAutostart(event.target.checked).then(setState)}
+          className="h-4 w-4 accent-accent"
+        />
+      </label>
+      <p className="mt-1 text-xs text-muted">
+        Começa na bandeja e só observa quem entra na sua última sala. Você entra quando abrir a janela ou compartilhar a tela.
+      </p>
+    </div>
+  )
+}
+
+function DiscordButtonSettings() {
+  const [state, setState] = useState<DiscordButtonState | null>(null)
+  useEffect(() => {
+    const bridge = window.electronAPI
+    if (!bridge?.getDiscordButton) return
+    void bridge.getDiscordButton().then(setState).catch(() => undefined)
+    return bridge.onDiscordButton(setState)
+  }, [])
+  if (!state?.supported) return null
+  const change = (patch: { enabled?: boolean; onlyInCall?: boolean }): void => {
+    void window.electronAPI?.setDiscordButton(patch).then(setState)
+  }
+  return (
+    <section className="mt-6 border-t border-line pt-5">
+      <label className="flex items-center justify-between gap-3 text-sm text-ink">
+        Botão sobre o Discord
+        <input
+          type="checkbox"
+          checked={state.enabled}
+          onChange={(event) => change({ enabled: event.target.checked })}
+          className="h-4 w-4 accent-accent"
+        />
+      </label>
+      <p className="mt-1 text-xs text-muted">
+        Cobre o botão de compartilhar tela do Discord com um do Concord e avisa ali quando alguém entra na sua sala. O Concord precisa estar aberto, mesmo que só na bandeja.
+      </p>
+      {state.enabled ? (
+        <>
+          <label className="mt-4 flex items-center justify-between gap-3 text-sm text-ink">
+            Mostrar só durante uma chamada
+            <input
+              type="checkbox"
+              checked={state.onlyInCall}
+              onChange={(event) => change({ onlyInCall: event.target.checked })}
+              className="h-4 w-4 accent-accent"
+            />
+          </label>
+          <div className="mt-4 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void window.electronAPI?.adjustDiscordButton(!state.adjusting)}
+              className="h-9 shrink-0 rounded-lg bg-app px-3 text-sm font-semibold text-ink ring-1 ring-line hover:ring-accent"
+            >
+              {state.adjusting ? 'Concluir ajuste' : 'Ajustar posição'}
+            </button>
+            {state.adjusting ? (
+              <p className="text-xs text-muted">Entre numa chamada no Discord e arraste o botão até ficar sobre o dele.</p>
+            ) : null}
+          </div>
+        </>
+      ) : null}
+    </section>
+  )
+}
+
 function VideoPanel() {
   const mobile = useMobileLayout()
   const share = canShareScreen()
@@ -456,6 +565,8 @@ function VideoPanel() {
               ))}
             </select>
           </label>
+          <SharedEncoderToggle />
+          <DiscordButtonSettings />
         </>
       ) : (
         <p className="mt-4 text-sm text-muted">Neste aparelho a publicação é a câmera. Os presets de tela ficam no aplicativo de desktop.</p>
@@ -693,6 +804,7 @@ function AboutPanel() {
       <div className="mt-4">
         <DownloadApkButton />
       </div>
+      <AutostartToggle />
       {isElectron() ? (
         <label className="mt-6 block text-xs font-semibold uppercase tracking-wide text-muted">
           Client ID do Discord

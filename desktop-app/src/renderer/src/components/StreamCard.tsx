@@ -1,6 +1,7 @@
 import { Eye, GripHorizontal, Play } from 'lucide-react'
 import { Avatar } from '@renderer/components/Avatar'
 import { IDLE_MS, useActivity } from '@renderer/hooks/useIdle'
+import type { StreamStats } from '@renderer/lib/stats'
 import type { StreamMeta, WatcherInfo } from '@renderer/types'
 import { formatBitrateCap } from '@renderer/types'
 import { VideoStage, type FloatCam, type StreamDetails } from '@renderer/components/VideoStage'
@@ -19,6 +20,7 @@ export interface StageEntry {
   media: MediaStream | null
   watching: boolean
   pc: RTCPeerConnection | null
+  readStats?: () => Promise<StreamStats | null>
   direction: 'inbound' | 'outbound'
   watchers: WatcherInfo[]
   peerId: string
@@ -110,10 +112,10 @@ export function StreamCard({
           <VideoStage
             media={entry.media}
             isSelf={entry.isSelf}
-            peerId={entry.peerId}
             volume={volume}
             muted={muted}
             pc={entry.pc}
+            readStats={entry.readStats}
             direction={entry.direction}
             focused={focused}
             chrome={chrome}

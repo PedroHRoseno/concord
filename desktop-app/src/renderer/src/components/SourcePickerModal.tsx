@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AppWindow, HelpCircle, Monitor, RefreshCw, Search, X } from 'lucide-react'
+import { AppWindow, HelpCircle, LogIn, Monitor, Radio, RefreshCw, Search, SlidersHorizontal, Users, X } from 'lucide-react'
 import { AUDIO_BITRATES, RESOLUTION_OPTIONS, VIDEO_BITRATES, type AudioSourceMode, type CaptureSettings, type ContentHint, type ResolutionPreset } from '@renderer/types'
+import type { RoomState } from '../../../preload/index'
 import { readCaptureBitrate, readCaptureFps, readCaptureResolution, writeCapturePrefs } from '@renderer/lib/capture-prefs'
 
 type SourceTab = 'window' | 'screen'
@@ -17,6 +18,8 @@ interface DesktopSource {
 interface SourcePickerModalProps {
   mode: 'start' | 'swap'
   embedded?: boolean
+  /** Janela compacta: diz em qual sala a tela vai aparecer. */
+  room?: RoomState | null
   onClose: () => void
   onConfirm: (settings: CaptureSettings) => void
   onStop?: () => void
@@ -24,9 +27,43 @@ interface SourcePickerModalProps {
 
 type AudioChoice = 'none' | 'window' | 'system' | 'device'
 
+const AUDIO_LABELS: Record<AudioChoice, string> = {
+  none: 'Sem áudio',
+  window: 'Áudio só desta janela',
+  system: 'Áudio do sistema',
+  device: 'Dispositivo de entrada'
+}
+
+function count(value: number, one: string, many: string): string {
+  return `${value} ${value === 1 ? one : many}`
+}
+
+function RoomBanner({ room }: { room: RoomState }) {
+  if (!room.room) return null
+  const name = <strong className="font-semibold text-ink">{room.room}</strong>
+  const Icon = room.sharing ? Radio : room.inRoom ? Users : LogIn
+  return (
+    <p
+      role="status"
+      className={`flex items-center gap-2 border-b border-line px-4 py-2 text-sm text-muted ${room.sharing ? 'bg-danger/10' : 'bg-accent/10'}`}
+    >
+      <Icon className={`h-4 w-4 shrink-0 ${room.sharing ? 'text-danger' : 'text-accent'}`} aria-hidden="true" />
+      <span className="min-w-0 truncate">
+        {room.sharing ? (
+          <>Transmitindo agora em {name} · {count(room.viewers, 'assistindo', 'assistindo')}</>
+        ) : room.inRoom ? (
+          <>Vai ser compartilhado em {name} · {count(room.people, 'pessoa na sala', 'pessoas na sala')}</>
+        ) : (
+          <>Você vai entrar e compartilhar em {name} · última sala usada</>
+        )}
+      </span>
+    </p>
+  )
+}
+
 const fieldClass = 'h-10 w-full rounded-md bg-app px-2 text-sm text-ink ring-1 ring-line'
 
-export function SourcePickerModal({ mode, embedded = false, onClose, onConfirm, onStop }: SourcePickerModalProps) {
+export function SourcePickerModal({ mode, embedded = false, room = null, onClose, onConfirm, onStop }: SourcePickerModalProps) {
   const [tab, setTab] = useState<SourceTab>('window')
   const [sources, setSources] = useState<DesktopSource[]>([])
   const [loading, setLoading] = useState(true)
@@ -42,6 +79,7 @@ export function SourcePickerModal({ mode, embedded = false, onClose, onConfirm, 
   const [contentHint, setContentHint] = useState<ContentHint>('motion')
   const [query, setQuery] = useState('')
   const [helpOpen, setHelpOpen] = useState(false)
+  const [optionsOpen, setOptionsOpen] = useState(!embedded)
   const [hiddenWindows, setHiddenWindows] = useState<Array<{ process: string; title: string }> | null>(null)
   const signatureRef = useRef('')
   const helpOpenRef = useRef(false)
@@ -141,10 +179,20 @@ export function SourcePickerModal({ mode, embedded = false, onClose, onConfirm, 
     }
   }, [audioChoice])
 
+  /** Na janela compacta todos os campos têm a mesma largura, em três colunas. */
+  const wideField = embedded ? '' : 'sm:col-span-2'
   const needle = query.trim().toLowerCase()
   const ofKind = sources.filter((source) => (tab === 'screen' ? source.id.startsWith('screen:') : source.id.startsWith('window:')))
   const visible = needle ? ofKind.filter((source) => source.name.toLowerCase().includes(needle)) : ofKind
   const selected = sources.find((source) => source.id === selectedId) ?? null
+  const summary = [
+    RESOLUTION_OPTIONS.find((option) => option.id === resolution)?.label,
+    `${fps} FPS`,
+    VIDEO_BITRATES.find((option) => option.value === maxBitrate)?.label,
+    AUDIO_LABELS[audioChoice]
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   function confirm(): void {
     writeCapturePrefs(resolution, fps, maxBitrate)
@@ -184,6 +232,7 @@ export function SourcePickerModal({ mode, embedded = false, onClose, onConfirm, 
             <X className="h-5 w-5" />
           </button>
         </header>
+        {room ? <RoomBanner room={room} /> : null}
 
         <div className="flex gap-2 border-b border-line px-4 py-3">
           <button
@@ -279,7 +328,9 @@ export function SourcePickerModal({ mode, embedded = false, onClose, onConfirm, 
               {needle ? 'Nada com esse nome.' : tab === 'screen' ? 'Nenhuma tela encontrada.' : 'Nenhuma janela encontrada.'}
             </p>
           ) : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3">
+            <div
+              className={`grid gap-3 ${embedded ? 'grid-cols-[repeat(auto-fill,minmax(180px,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(210px,1fr))]'}`}
+            >
               {visible.map((source) => {
                 const active = source.id === selectedId
                 return (
@@ -327,109 +378,125 @@ export function SourcePickerModal({ mode, embedded = false, onClose, onConfirm, 
           )}
         </div>
 
-        <footer className="grid gap-3 border-t border-line p-4 sm:grid-cols-2">
-          <label className="block text-xs text-muted sm:col-span-2">
-            Áudio da transmissão
-            <select
-                value={audioChoice}
-                onChange={(event) => setAudioChoice(event.target.value as AudioChoice)}
-                className={`${fieldClass} mt-1`}
-              >
-              <option value="none">Sem áudio</option>
-              <option value="window" disabled={tab === 'screen'}>
-                Áudio só desta janela
-              </option>
-              <option value="system">Áudio do sistema</option>
-              <option value="device">Dispositivo de entrada</option>
-            </select>
-            {audioChoice === 'system' ? (
-              <span className="mt-1 block text-[11px] leading-4">
-                Tudo o que sai no alto-falante, menos o som do Concord.
-              </span>
-            ) : null}
-          </label>
-          {audioChoice === 'device' ? (
-            <label className="block text-xs text-muted sm:col-span-2">
-              Dispositivo
-              <select
-                value={audioDeviceId}
-                onChange={(event) => setAudioDeviceId(event.target.value)}
-                className={`${fieldClass} mt-1`}
-              >
-                {devices.length === 0 ? <option value="">Nenhum dispositivo encontrado</option> : null}
-                {devices.map((device) => (
-                  <option key={device.deviceId} value={device.deviceId}>
-                    {device.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+        <footer className={`grid gap-3 border-t border-line p-4 ${embedded ? 'max-h-[65%] shrink-0 grid-cols-3 overflow-y-auto' : 'sm:grid-cols-2'}`}>
+          {embedded ? (
+            <button
+              type="button"
+              onClick={() => setOptionsOpen((open) => !open)}
+              aria-expanded={optionsOpen}
+              className="col-span-full flex min-w-0 items-center gap-2 text-left text-xs text-muted hover:text-ink"
+            >
+              <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">{summary}</span>
+              <span className="shrink-0 font-semibold text-accent">{optionsOpen ? 'Recolher' : 'Ajustar'}</span>
+            </button>
           ) : null}
-          <label className="block text-xs text-muted">
-            Prioridade
-            <select
-              value={contentHint}
-              onChange={(event) => setContentHint(event.target.value as ContentHint)}
-              className={`${fieldClass} mt-1`}
-            >
-              <option value="motion">Fluidez (jogos)</option>
-              <option value="detail">Nitidez (texto/código)</option>
-            </select>
-          </label>
-          <label className="block text-xs text-muted">
-            Resolução
-            <select
-              value={resolution}
-              onChange={(event) => setResolution(event.target.value as ResolutionPreset)}
-              className={`${fieldClass} mt-1`}
-            >
-              {RESOLUTION_OPTIONS.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-xs text-muted">
-            Taxa de quadros
-            <select
-              value={fps}
-              onChange={(event) => setFps(Number(event.target.value) as 30 | 60)}
-              className={`${fieldClass} mt-1`}
-            >
-              <option value={30}>30 FPS</option>
-              <option value={60}>60 FPS</option>
-            </select>
-          </label>
-          <label className="block text-xs text-muted">
-            Bitrate máximo
-            <select
-              value={maxBitrate}
-              onChange={(event) => setMaxBitrate(Number(event.target.value))}
-              className={`${fieldClass} mt-1`}
-            >
-              {VIDEO_BITRATES.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-xs text-muted">
-            Áudio
-            <select
-              value={audioBitrate}
-              onChange={(event) => setAudioBitrate(Number(event.target.value))}
-              className={`${fieldClass} mt-1`}
-            >
-              {AUDIO_BITRATES.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label} estéreo
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="flex items-center justify-end gap-2 sm:col-span-2">
+          {optionsOpen ? (
+            <>
+              <label className={`block text-xs text-muted ${wideField}`}>
+                Áudio da transmissão
+                <select
+                    value={audioChoice}
+                    onChange={(event) => setAudioChoice(event.target.value as AudioChoice)}
+                    className={`${fieldClass} mt-1`}
+                  >
+                  <option value="none">Sem áudio</option>
+                  <option value="window" disabled={tab === 'screen'}>
+                    Áudio só desta janela
+                  </option>
+                  <option value="system">Áudio do sistema</option>
+                  <option value="device">Dispositivo de entrada</option>
+                </select>
+              </label>
+              {audioChoice === 'device' ? (
+                <label className={`block text-xs text-muted ${wideField}`}>
+                  Dispositivo
+                  <select
+                    value={audioDeviceId}
+                    onChange={(event) => setAudioDeviceId(event.target.value)}
+                    className={`${fieldClass} mt-1`}
+                  >
+                    {devices.length === 0 ? <option value="">Nenhum dispositivo encontrado</option> : null}
+                    {devices.map((device) => (
+                      <option key={device.deviceId} value={device.deviceId}>
+                        {device.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              <label className="block text-xs text-muted">
+                Prioridade
+                <select
+                  value={contentHint}
+                  onChange={(event) => setContentHint(event.target.value as ContentHint)}
+                  className={`${fieldClass} mt-1`}
+                >
+                  <option value="motion">Fluidez (jogos)</option>
+                  <option value="detail">Nitidez (texto/código)</option>
+                </select>
+              </label>
+              <label className="block text-xs text-muted">
+                Resolução
+                <select
+                  value={resolution}
+                  onChange={(event) => setResolution(event.target.value as ResolutionPreset)}
+                  className={`${fieldClass} mt-1`}
+                >
+                  {RESOLUTION_OPTIONS.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-xs text-muted">
+                Taxa de quadros
+                <select
+                  value={fps}
+                  onChange={(event) => setFps(Number(event.target.value) as 30 | 60)}
+                  className={`${fieldClass} mt-1`}
+                >
+                  <option value={30}>30 FPS</option>
+                  <option value={60}>60 FPS</option>
+                </select>
+              </label>
+              <label className="block text-xs text-muted">
+                Bitrate máximo
+                <select
+                  value={maxBitrate}
+                  onChange={(event) => setMaxBitrate(Number(event.target.value))}
+                  className={`${fieldClass} mt-1`}
+                >
+                  {VIDEO_BITRATES.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-xs text-muted">
+                Qualidade do áudio
+                <select
+                  value={audioBitrate}
+                  onChange={(event) => setAudioBitrate(Number(event.target.value))}
+                  className={`${fieldClass} mt-1`}
+                >
+                  {AUDIO_BITRATES.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label} estéreo
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {audioChoice === 'system' ? (
+                <p className="col-span-full text-[11px] leading-4 text-muted">
+                  Áudio do sistema: tudo o que sai no alto-falante, menos o som do Concord.
+                </p>
+              ) : null}
+            </>
+          ) : null}
+          <div className="col-span-full flex items-center justify-end gap-2">
             {onStop ? (
               <button type="button" onClick={onStop} className="mr-auto h-10 rounded-lg bg-danger px-4 text-sm font-semibold text-white transition-all duration-200 ease-out active:scale-95">
                 Parar transmissão
@@ -444,7 +511,7 @@ export function SourcePickerModal({ mode, embedded = false, onClose, onConfirm, 
               onClick={confirm}
               className="h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent transition-all duration-200 ease-out hover:bg-accent-strong active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {mode === 'swap' ? 'Trocar' : 'Transmitir'}
+              {mode === 'swap' ? 'Trocar' : room && !room.inRoom ? 'Entrar e transmitir' : 'Transmitir'}
             </button>
           </div>
         </footer>

@@ -1,6 +1,5 @@
-import { app, BrowserWindow, globalShortcut, ipcMain } from 'electron'
-import { readFileSync, writeFileSync } from 'fs'
-import { join } from 'path'
+import { BrowserWindow, globalShortcut, ipcMain } from 'electron'
+import { readSettings, writeSettings } from './settings'
 
 type Action = 'share' | 'mute' | 'deafen'
 
@@ -8,23 +7,8 @@ const DEFAULT_SHARE = 'Alt+S'
 const RESERVED = 'CommandOrControl+Shift+N'
 const FILE_KEYS: Record<Action, string> = { share: 'hotkey', mute: 'muteHotkey', deafen: 'deafenHotkey' }
 
-function settingsPath(): string {
-  return join(app.getPath('userData'), 'concord-settings.json')
-}
-
-function readSettings(): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(settingsPath(), 'utf8'))
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
-  } catch {
-    return {}
-  }
-}
-
 function writeSetting(action: Action, accelerator: string): void {
-  // Preserva as demais chaves do arquivo, incluindo as de versões anteriores.
-  const next = { ...readSettings(), [FILE_KEYS[action]]: accelerator }
-  writeFileSync(settingsPath(), JSON.stringify(next), 'utf8')
+  writeSettings({ [FILE_KEYS[action]]: accelerator })
 }
 
 function readAccelerator(action: Action, fallback: string): string {

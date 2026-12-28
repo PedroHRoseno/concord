@@ -1,0 +1,97 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Concord Bench Game</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas id="c"></canvas>
+<script>
+// Jogo falso: shader pesado (GPU), conta na thread principal e em threads auxiliares (CPU), sem
+// limite de FPS. A imagem muda inteira a cada quadro para o encoder ter trabalho de verdade.
+const params = new URLSearchParams(location.search)
+const steps = Number(params.get('steps') || 120)
+const mainMs = Number(params.get('main') || 2)
+const threads = Number(params.get('threads') || 8)
+const canvas = document.getElementById('c')
+canvas.width = innerWidth * devicePixelRatio
+canvas.height = innerHeight * devicePixelRatio
+const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' })
+const compile = (type, source) => {
+  const shader = gl.createShader(type)
+  gl.shaderSource(shader, source)
+  gl.compileShader(shader)
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader))
+  return shader
+}
+const program = gl.createProgram()
+gl.attachShader(program, compile(gl.VERTEX_SHADER, `#version 300 es
+void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`))
+gl.attachShader(program, compile(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float;uniform float t;uniform vec2 r;out vec4 o;
+float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
+mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+void main(){vec2 u=(gl_FragCoord.xy*2.-r)/r.y;vec3 d=normalize(vec3(u,1.4)),p=vec3(t*1.3,sin(t*.4),t*2.);float a=0.;vec3 c=vec3(0);
+for(int i=0;i<${steps};i++){p+=d*.12;float m=n(p*1.7)-.45;if(m>0.){c+=(.6+.6*cos(vec3(0,2,4)+p.z*.7+t))*m*(1.-a)*.35;a+=m*.35;}}
+o=vec4(c*1.6+.04*vec3(step(.5,fract(u.x*24.+t*3.))),1);}`))
+gl.linkProgram(program)
+gl.useProgram(program)
+const time = gl.getUniformLocation(program, 't')
+gl.uniform2f(gl.getUniformLocation(program, 'r'), canvas.width, canvas.height)
+gl.viewport(0, 0, canvas.width, canvas.height)
+
+// A carga é uma conta de tamanho fixo, calibrada na abertura: se a transmissão tomar CPU, ela
+// demora mais, como o quadro de um jogo.
+const work = (rounds) => { let x = 1; for (let i = 0; i < rounds; i += 1) x = Math.sqrt(x + 1.1); return x }
+work(2e7)
+const samples = Array.from({ length: 15 }, () => { const from = performance.now(); work(1e6); return performance.now() - from })
+const rounds = Math.round((1e6 * mainMs) / samples.sort((a, b) => a - b)[2])
+const helper = URL.createObjectURL(new Blob([`const work=${work};onmessage=()=>postMessage(work(${rounds}))`]))
+const workers = Array.from({ length: threads }, () => new Worker(helper))
+// Como num jogo, o quadro só fecha quando todas as threads terminam a parte delas.
+const fanOut = () => Promise.all(workers.map((worker) => new Promise((resolve) => { worker.onmessage = resolve; worker.postMessage(0) })))
+
+// Só conta quadro que a GPU terminou, com no máximo dois em voo, como num jogo.
+const fences = []
+const turn = new MessageChannel()
+const breathe = () => new Promise((resolve) => { turn.port1.onmessage = resolve; turn.port2.postMessage(0) })
+async function oldest() {
+  const fence = fences.shift()
+  while (gl.clientWaitSync(fence, gl.SYNC_FLUSH_COMMANDS_BIT, 0) === gl.TIMEOUT_EXPIRED) await breathe()
+  gl.deleteSync(fence)
+}
+let stamps = null
+let previous = 0
+async function frame() {
+  const jobs = fanOut()
+  work(rounds)
+  gl.uniform1f(time, performance.now() / 1000)
+  gl.drawArrays(gl.TRIANGLES, 0, 3)
+  fences.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0))
+  gl.flush()
+  await jobs
+  if (fences.length >= 2) await oldest()
+  const now = performance.now()
+  if (stamps && previous) stamps.push(now - previous)
+  previous = now
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+
+async function serve() {
+  for (;;) {
+    try {
+      const { measure } = await (await fetch('/game/next')).json()
+      if (!measure) continue
+      stamps = []
+      await new Promise((resolve) => setTimeout(resolve, measure))
+      const list = stamps
+      stamps = null
+      const total = list.reduce((sum, value) => sum + value, 0)
+      const worst = [...list].sort((a, b) => b - a).slice(0, Math.max(1, Math.round(list.length * 0.01)))
+      const low = worst.reduce((sum, value) => sum + value, 0) / worst.length
+      await fetch('/game/result', { method: 'POST', body: JSON.stringify({ fps: (list.length * 1000) / total, low: 1000 / low, worst: worst[0], width: canvas.width, height: canvas.height }) })
+    } catch { await new Promise((resolve) => setTimeout(resolve, 300)) }
+  }
+}
+serve()
+</script>

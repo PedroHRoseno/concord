@@ -1,3 +1,5 @@
+import type { StreamStats } from '@renderer/lib/stats'
+
 export type ResolutionPreset = '720p' | '1080p' | '1440p' | 'native'
 export type ContentHint = 'motion' | 'detail'
 export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected'
@@ -201,7 +203,8 @@ export interface LocalPublication {
   meta: StreamMeta
   media: MediaStream
   watchers: WatcherInfo[]
-  pc: RTCPeerConnection | null
+  /** Soma todos os espectadores da live. `null` quando ninguém está assistindo. */
+  readStats: () => Promise<StreamStats | null>
   reconnecting: boolean
 }
 

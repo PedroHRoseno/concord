@@ -57,10 +57,10 @@ export interface StagePoster {
 interface VideoStageProps {
   media: MediaStream
   isSelf: boolean
-  peerId: string
   volume: number
   muted: boolean
   pc: RTCPeerConnection | null
+  readStats?: () => Promise<StreamStats | null>
   direction: 'inbound' | 'outbound'
   focused: boolean
   chrome: boolean
@@ -275,10 +275,10 @@ function FloatingCam({ cam, index }: { cam: FloatCam; index: number }) {
 export function VideoStage({
   media,
   isSelf,
-  peerId,
   volume,
   muted,
   pc,
+  readStats,
   direction,
   focused,
   chrome,
@@ -507,9 +507,10 @@ export function VideoStage({
     let cancelled = false
     const tick = async () => {
       if (isHibernating()) return
-      if (pc) {
-        const next = await readStreamStats(pc, direction, `${direction}:${peerId}`)
-        if (!cancelled) setStats(next)
+      const next = readStats ? await readStats() : pc ? await readStreamStats(pc, direction) : null
+      if (cancelled) return
+      if (next || pc) {
+        setStats(next)
         return
       }
       const video = videoRef.current
@@ -522,7 +523,9 @@ export function VideoStage({
         codec: '—',
         rttMs: null,
         engine: null,
-        implementation: null
+        implementation: null,
+        encodeMs: null,
+        limitedBy: null
       })
     }
     void tick()
@@ -531,7 +534,7 @@ export function VideoStage({
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [showStats, pc, direction, peerId])
+  }, [showStats, pc, readStats, direction])
 
   function releaseTile(): void {
     cssCleanup.current?.()

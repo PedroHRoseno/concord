@@ -13,6 +13,8 @@ extraResources:
     to: icon.png
 asarUnpack:
   - "**/node_modules/loopback-capture/**"
+  - "**/node_modules/koffi/**"
+  - "**/node_modules/@koromix/**"
 win:
   icon: resources/icon.ico
   target:
@@ -25,6 +27,7 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Concord
+  include: resources/installer.nsh
 publish:
   provider: github
   owner: PedroHRoseno

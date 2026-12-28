@@ -70,6 +70,10 @@ npm run dev:app
 
 O sinalizador sobe em `ws://localhost:8080`. No lobby, aponte a URL para esse endereço. `Ctrl+Shift+N` abre outra janela na mesma máquina.
 
+O app abre uma instância só. Para testar uma sala com várias pessoas no mesmo PC, rode `npm run build -w desktop-app` e abra `npx electron desktop-app` uma vez para cada valor de `CONCORD_PROFILE` (`a`, `b`, `c`).
+
+`npm run bench -w desktop-app` mede quanto uma transmissão tira do FPS de um jogo e grava [`desktop-app/bench/RESULTADOS.md`](desktop-app/bench/RESULTADOS.md). Leva cerca de 10 minutos e pede o PC sem outro uso.
+
 O renderer mobile, sem o Android SDK:
 
 ```powershell

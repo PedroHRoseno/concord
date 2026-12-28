@@ -74,7 +74,10 @@ function ensureElectron(node) {
 
 const node = findNode()
 ensureElectron(node)
-const result = spawnSync(node, [findCli(), ...process.argv.slice(2)], {
+const args = process.argv.slice(2)
+const bench = join(dirname(fileURLToPath(import.meta.url)), '..', 'bench', 'run.mjs')
+const command = args[0] === 'bench' ? [bench, ...args.slice(1)] : [findCli(), ...args]
+const result = spawnSync(node, command, {
   stdio: 'inherit',
   cwd: process.cwd()
 })

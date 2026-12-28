@@ -1,8 +1,11 @@
-import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, session, shell, Tray } from 'electron'
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen, session, shell, Tray } from 'electron'
 import os from 'node:os'
 import { join } from 'path'
-import { registerCapture } from './capture'
+import { isHiddenLaunch, registerAutostart } from './autostart'
+import { hwndOf, registerCapture } from './capture'
+import { registerDiscordOverlay, type DiscordOverlay } from './discord-overlay'
 import { registerHotkey } from './hotkey'
+import { claimSingleInstance } from './instance'
 import { resourcePath } from './paths'
 import { registerAudioLoopback } from './audioLoopback'
 import { registerDiscord } from './discord'
@@ -31,8 +34,9 @@ if (process.platform === 'win32') app.setAppUserModelId('com.concord.app')
 let tray: Tray | null = null
 let mainWindow: BrowserWindow | null = null
 let pickerWindow: BrowserWindow | null = null
+let discordOverlay: DiscordOverlay | null = null
 let isQuiting = false
-let roomState = { inRoom: false, sharing: false }
+let roomState = { inRoom: false, sharing: false, room: '', people: 0, viewers: 0, others: [] as string[] }
 
 const YOUTUBE_REFERER = 'https://com.concord.app/'
 
@@ -97,12 +101,14 @@ function wireVisibility(win: BrowserWindow): void {
     const hidden = !win.isVisible() || win.isMinimized()
     win.webContents.send('window:visibility', hidden)
   }
+  // Aberto na bandeja, a janela nunca foi mostrada e nenhum dos eventos abaixo acontece.
+  win.webContents.on('did-finish-load', publish)
   for (const event of ['hide', 'show', 'minimize', 'restore'] as const) {
     win.on(event as 'hide', publish)
   }
 }
 
-function createWindow(): BrowserWindow {
+function createWindow(quiet = false): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -120,6 +126,9 @@ function createWindow(): BrowserWindow {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      // Entrega de quadros já codificados ao WebRTC, para um encoder só atender todos os
+      // espectadores (lib/encode-share.ts). Sem as APIs, cada conexão usa o próprio encoder.
+      enableBlinkFeatures: 'RTCEncodedSource,RTCEncodedVideoFrameConstructor',
       backgroundThrottling: false
     }
   })
@@ -129,7 +138,7 @@ function createWindow(): BrowserWindow {
   wireVisibility(win)
   win.on('ready-to-show', () => {
     if (!mainWindow) mainWindow = win
-    win.show()
+    if (!quiet) win.show()
   })
   win.on('close', (event) => {
     if (isQuiting || win !== mainWindow) return
@@ -153,9 +162,11 @@ function openPicker(): void {
     showWindow(pickerWindow)
     return
   }
+  // Cabe uma fileira de miniaturas mesmo com as opções da transmissão abertas.
+  const { height } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workAreaSize
   const picker = new BrowserWindow({
-    width: 680,
-    height: 520,
+    width: 760,
+    height: Math.min(720, height - 24),
     resizable: false,
     minimizable: false,
     maximizable: false,
@@ -187,12 +198,52 @@ function openShare(): void {
   const win = mainWindow
   if (!win || win.isDestroyed()) return
   const background = !win.isVisible() || win.isMinimized()
-  if (roomState.inRoom && background) {
+  if (background && roomState.room) {
     openPicker()
     return
   }
   showWindow(win)
   win.webContents.send('share:open')
+}
+
+/** O clique no botão nunca abre a janela principal, a não ser no primeiro uso, sem sala salva. */
+function shareFromDiscord(): void {
+  if (roomState.room && mainWindow && !mainWindow.isDestroyed()) openPicker()
+  else restoreMain()
+}
+
+function shortNames(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((name): name is string => typeof name === 'string' && name.trim().length > 0).slice(0, 50).map((name) => name.trim().slice(0, 32))
+}
+
+function createDiscordButton(bounds: Electron.Rectangle): BrowserWindow {
+  const win = new BrowserWindow({
+    ...bounds,
+    frame: false,
+    transparent: true,
+    thickFrame: false,
+    hasShadow: false,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
+    focusable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    title: 'Concord',
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  })
+  // Fora de capturas de tela e da própria transmissão.
+  win.setContentProtection(true)
+  loadRenderer(win, 'view=discord-button')
+  return win
 }
 
 function rebuildTrayMenu(): void {
@@ -220,17 +271,18 @@ function rebuildTrayMenu(): void {
   )
 }
 
+function restoreMain(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) showWindow(mainWindow)
+  else showWindow(createWindow())
+}
+
 function ensureTray(): void {
   if (tray) return
   const icon = appIcon()
   tray = new Tray(icon.isEmpty() ? icon : icon.resize({ width: 16, height: 16 }))
   tray.setToolTip('Concord')
-  const restore = (): void => {
-    if (mainWindow && !mainWindow.isDestroyed()) showWindow(mainWindow)
-    else showWindow(createWindow())
-  }
-  tray.on('click', restore)
-  tray.on('double-click', restore)
+  tray.on('click', restoreMain)
+  tray.on('double-click', restoreMain)
   rebuildTrayMenu()
 }
 
@@ -255,11 +307,30 @@ function registerWindowControls(): void {
     win.setFullScreen(value === true)
     return win.isFullScreen()
   })
-  ipcMain.handle('room:state', (_event, state: unknown) => {
+  ipcMain.handle('room:state', (event, state: unknown) => {
     if (!state || typeof state !== 'object') return
-    const next = state as { inRoom?: unknown; sharing?: unknown }
-    roomState = { inRoom: next.inRoom === true, sharing: next.sharing === true }
+    // As ações de compartilhar vão para a janela principal, então só o estado dela conta.
+    if (mainWindow && !mainWindow.isDestroyed() && event.sender !== mainWindow.webContents) return
+    const next = state as { inRoom?: unknown; sharing?: unknown; room?: unknown; people?: unknown; viewers?: unknown; others?: unknown }
+    roomState = {
+      inRoom: next.inRoom === true,
+      sharing: next.sharing === true,
+      room: typeof next.room === 'string' ? next.room.slice(0, 64) : '',
+      people: Number(next.people) || 0,
+      viewers: Number(next.viewers) || 0,
+      others: shortNames(next.others)
+    }
     rebuildTrayMenu()
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (win !== mainWindow && !win.isDestroyed()) win.webContents.send('room:state-changed', roomState)
+    }
+  })
+  ipcMain.handle('room:arrival', (event, names: unknown) => {
+    if (mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents) discordOverlay?.announce(shortNames(names))
+  })
+  ipcMain.handle('window:is-hidden', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    return win !== null && (!win.isVisible() || win.isMinimized())
   })
   ipcMain.handle('picker:confirm', (_event, settings: unknown) => {
     if (!settings || typeof settings !== 'object') return
@@ -294,35 +365,49 @@ function registerWindowControls(): void {
   })
 }
 
-app.whenReady().then(() => {
+function start(): void {
   identifyToYoutube()
-  registerCapture()
+  registerCapture((hwnd) => pickerWindow !== null && !pickerWindow.isDestroyed() && hwndOf(pickerWindow.getMediaSourceId()) === hwnd)
   registerAudioLoopback()
   registerMusic()
   registerDiscord()
   registerUpdates()
   registerWindowControls()
   registerHotkey(openShare)
+  registerAutostart()
+  discordOverlay = registerDiscordOverlay({
+    create: createDiscordButton,
+    onClick: shareFromDiscord,
+    onNotice: restoreMain,
+    present: () => roomState.others,
+    onChange: (state) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('discord-button:changed', state)
+    }
+  })
   ensureTray()
-  createWindow()
+  createWindow(isHiddenLaunch(process.argv))
   globalShortcut.register('CommandOrControl+Shift+N', () => {
     createWindow()
   })
 
-  app.on('activate', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) showWindow(mainWindow)
-    else showWindow(createWindow())
+  app.on('activate', restoreMain)
+}
+
+// Só a primeira instância registra bandeja e atalhos. As seguintes mostram a que já existe e saem.
+if (claimSingleInstance(restoreMain)) {
+  void app.whenReady().then(start)
+
+  app.on('before-quit', () => {
+    isQuiting = true
   })
-})
 
-app.on('before-quit', () => {
-  isQuiting = true
-})
+  app.on('window-all-closed', () => {
+    if (isQuiting && process.platform !== 'darwin') app.quit()
+  })
 
-app.on('window-all-closed', () => {
-  if (isQuiting && process.platform !== 'darwin') app.quit()
-})
-
-app.on('will-quit', () => {
-  globalShortcut.unregisterAll()
-})
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll()
+  })
+} else {
+  app.quit()
+}

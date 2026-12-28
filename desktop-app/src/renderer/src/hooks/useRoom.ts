@@ -47,6 +47,7 @@ export interface SelfIdentity {
   peerId: string
   displayName: string
   roomId: string
+  unlisted: boolean
 }
 
 function createPeerId(): string {
@@ -403,7 +404,7 @@ export function useRoom() {
     lastInputRef.current = { ...input, displayName, roomId, profile: saved }
     sessionRef.current = session
     setProfile(saved)
-    setSelf({ peerId, displayName, roomId })
+    setSelf({ peerId, displayName, roomId, unlisted: input.unlisted === true })
     setPeers([])
     setLocals([])
     setAudioWarning(null)

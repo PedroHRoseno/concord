@@ -82,7 +82,8 @@ export function Room({ room }: { room: RoomController }) {
         meta: local.meta,
         media: local.media,
         watching: true,
-        pc: local.pc,
+        pc: null,
+        readStats: local.readStats,
         direction: 'outbound',
         watchers: local.watchers,
         reconnecting: local.reconnecting
@@ -138,17 +139,8 @@ export function Room({ room }: { room: RoomController }) {
   }
 
   useEffect(() => {
-    const stopOpen = window.electronAPI?.onOpenShare?.(() => setPicker(room.screenLive ? 'swap' : 'start'))
-    const stopStart = window.electronAPI?.onQuickShareStart?.((settings) => {
-      void room.publish(settings)
-    })
-    const stopShare = window.electronAPI?.onQuickShareStop?.(() => room.stopShare('screen'))
-    return () => {
-      stopOpen?.()
-      stopStart?.()
-      stopShare?.()
-    }
-  }, [room.screenLive, room.publish, room.stopShare])
+    return window.electronAPI?.onOpenShare?.(() => setPicker(room.screenLive ? 'swap' : 'start'))
+  }, [room.screenLive])
 
   const modalOpen = picker !== null || webcamOpen || settingsOpen
   // Só opacidade e pointer-events mudam: o espaço da dock se mantém, então o palco não é redimensionado.

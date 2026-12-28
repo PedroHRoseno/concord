@@ -70,7 +70,7 @@ export function ControlBar({ sharing, webcamLive, micOn, deafened, busy, onToggl
               className={`dock-rise inline-flex ${hit} items-center gap-2 rounded-xl bg-white/[0.06] px-3 text-sm text-ink ring-1 ring-white/10 transition-all duration-200 ease-out hover:bg-white/[0.12] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40`}
             >
               <ArrowLeftRight className={icon} aria-hidden="true" />
-              Trocar tela/qualidade [{hotkey}]
+              {hotkey ? `Trocar tela/qualidade [${hotkey}]` : 'Trocar tela/qualidade'}
             </button>
             <button
               type="button"
@@ -90,7 +90,7 @@ export function ControlBar({ sharing, webcamLive, micOn, deafened, busy, onToggl
             className={`inline-flex ${hit} items-center gap-2 rounded-xl bg-accent px-3 text-sm font-semibold text-on-accent transition-all duration-200 ease-out hover:bg-accent-strong active:scale-95 disabled:cursor-not-allowed disabled:opacity-40`}
           >
             <ScreenShare className={icon} aria-hidden="true" />
-            [{hotkey}] Compartilhar tela
+            {hotkey ? `[${hotkey}] Compartilhar tela` : 'Compartilhar tela'}
           </button>
         ) : null}
         <button

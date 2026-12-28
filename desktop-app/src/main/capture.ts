@@ -14,7 +14,7 @@ const emptyThumbnail = { width: 0, height: 0 }
 const SW_SHOWNOACTIVATE = 4
 const thumbnailCache = new Map<string, string>()
 
-function hwndOf(sourceId: string): number | null {
+export function hwndOf(sourceId: string): number | null {
   const match = /^window:(\d+):/.exec(sourceId)
   if (!match) return null
   const hwnd = Number(match[1])
@@ -125,7 +125,8 @@ function listHiddenWindows(knownIds: Set<string>): Promise<HiddenWindow[]> {
   })
 }
 
-export function registerCapture(): void {
+/** `isHelper` aponta as janelas auxiliares do Concord, que não faz sentido oferecer para transmitir. */
+export function registerCapture(isHelper: (hwnd: number) => boolean): void {
   session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
     callback(GRANTED_PERMISSIONS.has(permission))
   })
@@ -173,7 +174,10 @@ export function registerCapture(): void {
       thumbnailSize: { width: 400, height: 225 },
       fetchWindowIcons: true
     })
-    const visible = sources.filter((source) => source.id.startsWith('screen:') || source.name.trim().length > 0)
+    const visible = sources.filter((source) => {
+      const hwnd = hwndOf(source.id)
+      return hwnd === null || (source.name.trim().length > 0 && !isHelper(hwnd))
+    })
     const iconic = await iconicSet(visible.map((source) => hwndOf(source.id) ?? 0))
     const hidden = await listHiddenWindows(new Set(sources.map((source) => source.id)))
     return [

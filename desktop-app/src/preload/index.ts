@@ -18,6 +18,34 @@ interface HotkeyMap {
   deafen: string
 }
 
+export interface RoomState {
+  inRoom: boolean
+  sharing: boolean
+  /** Sala atual ou, fora de sala, a última usada. Vazio no primeiro uso. */
+  room: string
+  people: number
+  viewers: number
+  /** Nomes de quem está na sala, além da própria pessoa. */
+  others: string[]
+}
+
+export interface DiscordButtonState {
+  supported: boolean
+  enabled: boolean
+  onlyInCall: boolean
+  adjusting: boolean
+  /** Tamanho do botão em DIP. A janela dele pode ser maior. */
+  width: number
+  height: number
+  /** Quem acabou de entrar na sala. Vazio quando não há aviso na tela. */
+  arrived: string[]
+}
+
+export interface AutostartState {
+  supported: boolean
+  enabled: boolean
+}
+
 interface UpdateStatus {
   phase: 'idle' | 'checking' | 'available' | 'current' | 'downloading' | 'ready' | 'error'
   current?: string
@@ -148,7 +176,7 @@ const api = {
     ipcRenderer.on('share:stop', wrapped)
     return () => ipcRenderer.removeListener('share:stop', wrapped)
   },
-  setRoomState: (state: { inRoom: boolean; sharing: boolean }): Promise<void> => ipcRenderer.invoke('room:state', state),
+  setRoomState: (state: RoomState): Promise<void> => ipcRenderer.invoke('room:state', state),
   setDiscordClient: (clientId: string): Promise<void> => ipcRenderer.invoke('discord:client', clientId),
   setDiscordPresence: (presence: {
     inRoom: boolean
@@ -156,7 +184,31 @@ const api = {
     sharing: boolean
     sourceName: string
   }): Promise<void> => ipcRenderer.invoke('discord:presence', presence),
-  getRoomState: (): Promise<{ inRoom: boolean; sharing: boolean }> => ipcRenderer.invoke('picker:room-state'),
+  getRoomState: (): Promise<RoomState> => ipcRenderer.invoke('picker:room-state'),
+  announceArrival: (names: string[]): Promise<void> => ipcRenderer.invoke('room:arrival', names),
+  onRoomState: (listener: (state: RoomState) => void): (() => void) => {
+    const wrapped = (_event: IpcRendererEvent, state: RoomState): void => listener(state)
+    ipcRenderer.on('room:state-changed', wrapped)
+    return () => ipcRenderer.removeListener('room:state-changed', wrapped)
+  },
+  getDiscordButton: (): Promise<DiscordButtonState> => ipcRenderer.invoke('discord-button:get'),
+  setDiscordButton: (patch: { enabled?: boolean; onlyInCall?: boolean }): Promise<DiscordButtonState> =>
+    ipcRenderer.invoke('discord-button:set', patch),
+  adjustDiscordButton: (active: boolean): Promise<void> => ipcRenderer.invoke('discord-button:adjust', active),
+  dragDiscordButton: (phase: 'move' | 'resize' | 'step' | 'end'): void => {
+    ipcRenderer.send('discord-button:drag', phase)
+  },
+  openDiscordNotice: (): void => {
+    ipcRenderer.send('discord-button:notice')
+  },
+  clickDiscordButton: (): void => {
+    ipcRenderer.send('discord-button:click')
+  },
+  onDiscordButton: (listener: (state: DiscordButtonState) => void): (() => void) => {
+    const wrapped = (_event: IpcRendererEvent, state: DiscordButtonState): void => listener(state)
+    ipcRenderer.on('discord-button:changed', wrapped)
+    return () => ipcRenderer.removeListener('discord-button:changed', wrapped)
+  },
   confirmQuickShare: (settings: QuickShareSettings): Promise<void> => ipcRenderer.invoke('picker:confirm', settings),
   stopQuickShare: (): Promise<void> => ipcRenderer.invoke('picker:stop'),
   cancelQuickShare: (): Promise<void> => ipcRenderer.invoke('picker:cancel'),
@@ -170,6 +222,9 @@ const api = {
     ipcRenderer.on('window:maximized', wrapped)
     return () => ipcRenderer.removeListener('window:maximized', wrapped)
   },
+  isWindowHidden: (): Promise<boolean> => ipcRenderer.invoke('window:is-hidden'),
+  getAutostart: (): Promise<AutostartState> => ipcRenderer.invoke('autostart:get'),
+  setAutostart: (enabled: boolean): Promise<AutostartState> => ipcRenderer.invoke('autostart:set', enabled),
   onWindowHidden: (listener: (hidden: boolean) => void): (() => void) => {
     const wrapped = (_event: IpcRendererEvent, hidden: boolean): void => listener(hidden)
     ipcRenderer.on('window:visibility', wrapped)

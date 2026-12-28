@@ -44,6 +44,34 @@ export interface HotkeyMap {
   deafen: string
 }
 
+export interface RoomState {
+  inRoom: boolean
+  sharing: boolean
+  /** Sala atual ou, fora de sala, a última usada. Vazio no primeiro uso. */
+  room: string
+  people: number
+  viewers: number
+  /** Nomes de quem está na sala, além da própria pessoa. */
+  others: string[]
+}
+
+export interface DiscordButtonState {
+  supported: boolean
+  enabled: boolean
+  onlyInCall: boolean
+  adjusting: boolean
+  /** Tamanho do botão em DIP. A janela dele pode ser maior. */
+  width: number
+  height: number
+  /** Quem acabou de entrar na sala. Vazio quando não há aviso na tela. */
+  arrived: string[]
+}
+
+export interface AutostartState {
+  supported: boolean
+  enabled: boolean
+}
+
 export interface ElectronBridge {
   getDesktopSources: () => Promise<DesktopSourceInfo[]>
   getSourcesSignature: () => Promise<string>
@@ -70,10 +98,19 @@ export interface ElectronBridge {
   onOpenShare: (listener: () => void) => () => void
   onQuickShareStart: (listener: (settings: QuickShareSettings) => void) => () => void
   onQuickShareStop: (listener: () => void) => () => void
-  setRoomState: (state: { inRoom: boolean; sharing: boolean }) => Promise<void>
+  setRoomState: (state: RoomState) => Promise<void>
   setDiscordClient: (clientId: string) => Promise<void>
   setDiscordPresence: (presence: { inRoom: boolean; roomName: string; sharing: boolean; sourceName: string }) => Promise<void>
-  getRoomState: () => Promise<{ inRoom: boolean; sharing: boolean }>
+  getRoomState: () => Promise<RoomState>
+  announceArrival: (names: string[]) => Promise<void>
+  onRoomState: (listener: (state: RoomState) => void) => () => void
+  getDiscordButton: () => Promise<DiscordButtonState>
+  setDiscordButton: (patch: { enabled?: boolean; onlyInCall?: boolean }) => Promise<DiscordButtonState>
+  adjustDiscordButton: (active: boolean) => Promise<void>
+  dragDiscordButton: (phase: 'move' | 'resize' | 'step' | 'end') => void
+  openDiscordNotice: () => void
+  clickDiscordButton: () => void
+  onDiscordButton: (listener: (state: DiscordButtonState) => void) => () => void
   confirmQuickShare: (settings: QuickShareSettings) => Promise<void>
   stopQuickShare: () => Promise<void>
   cancelQuickShare: () => Promise<void>
@@ -83,6 +120,9 @@ export interface ElectronBridge {
   isMaximized: () => Promise<boolean>
   setWindowFullscreen: (value: boolean) => Promise<boolean>
   onMaximized: (listener: (maximized: boolean) => void) => () => void
+  isWindowHidden: () => Promise<boolean>
+  getAutostart: () => Promise<AutostartState>
+  setAutostart: (enabled: boolean) => Promise<AutostartState>
   onWindowHidden?: (listener: (hidden: boolean) => void) => () => void
   getVersion: () => Promise<string>
   setZoomFactor: (factor: number) => number
