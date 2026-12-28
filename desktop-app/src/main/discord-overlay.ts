@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, screen, type Point, type Rectangle } from 'electron'
 import { basename } from 'node:path'
 import { readSettings, writeSettings } from './settings'
-import { loadWin32, type Win32 } from './win32'
+import { loadWin32, type VisibleWindow, type Win32 } from './win32'
 
 /** Posição do botão a partir do canto inferior esquerdo da janela do Discord, em DIP. */
 interface Anchor {
@@ -30,7 +30,7 @@ export interface DiscordOverlayState {
 }
 
 export interface DiscordOverlay {
-  /** Avisa ao lado do botão. Fora do Discord, espera ele voltar para a frente. */
+  /** Avisa ao lado do botão. Com o Discord fora da vista, espera ele reaparecer. */
   announce: (names: string[]) => void
 }
 
@@ -45,7 +45,9 @@ interface OverlayOptions {
 
 const FILE_KEY = 'discordButton'
 const DISCORD = new Set(['discord.exe', 'discordptb.exe', 'discordcanary.exe'])
+/** Com o Discord ativo o botão acompanha a janela; só à vista, basta notar quem passa por cima dele. */
 const NEAR_MS = 50
+const SEEN_MS = 150
 const FAR_MS = 500
 const CALL_CHECK_MS = 1000
 /** Medido no Discord 1.0.9275. O ajuste fino é de cada pessoa. */
@@ -86,7 +88,8 @@ function readOverlay(): OverlaySettings {
 
 /**
  * Botão que fica sobre o "compartilhar tela" do Discord. É uma janela do Concord por cima da
- * dele: nada é lido nem alterado dentro do Discord. Só aparece com o Discord em primeiro plano.
+ * dele: nada é lido nem alterado dentro do Discord. Fica enquanto o Discord estiver à vista, mesmo
+ * com outro programa ativo, e some quando algo cobre o lugar do botão, como um jogo em tela cheia.
  */
 export function registerDiscordOverlay(options: OverlayOptions): DiscordOverlay {
   let settings = readOverlay()
@@ -101,8 +104,8 @@ export function registerDiscordOverlay(options: OverlayOptions): DiscordOverlay 
   let pending: string[] = []
   let notice: { names: string[]; until: number } | null = null
   let host: Rectangle | null = null
-  let inCall = false
-  let checkedAt = 0
+  /** Última consulta de chamada por programa: dá para ter o Discord e o PTB abertos juntos. */
+  const calls = new Map<string, { active: boolean; checkedAt: number }>()
   let drag: { phase: 'move' | 'resize'; cursor: Point; anchor: Anchor } | null = null
 
   const state = (): DiscordOverlayState => ({
@@ -171,18 +174,41 @@ export function registerDiscordOverlay(options: OverlayOptions): DiscordOverlay 
     if (ready && !window.isVisible()) window.showInactive()
   }
 
+  const windowHandle = (): number => {
+    if (!window || window.isDestroyed()) return 0
+    return Number(window.getNativeWindowHandle().readBigUInt64LE())
+  }
+
+  /** Algo está na frente do lugar do botão, não só do Discord. */
+  const covered = (discord: VisibleWindow, area: Rectangle): boolean => {
+    const spot = screen.dipToScreenRect(null, {
+      x: Math.round(area.x + settings.left),
+      y: Math.round(area.y + area.height - settings.bottom - settings.height),
+      width: Math.round(settings.width),
+      height: Math.round(settings.height)
+    })
+    return discord.above.some(
+      (other) =>
+        other.x < spot.x + spot.width &&
+        other.x + other.width > spot.x &&
+        other.y < spot.y + spot.height &&
+        other.y + other.height > spot.y
+    )
+  }
+
   const hide = (): void => {
     if (window && !window.isDestroyed() && window.isVisible()) window.hide()
   }
 
   const wanted = (path: string): boolean => {
+    if (!DISCORD.has(basename(path).toLowerCase())) return false
     if ((adjusting && !offered) || !settings.onlyInCall) return true
     const now = Date.now()
-    if (now - checkedAt > CALL_CHECK_MS) {
-      checkedAt = now
-      inCall = win32?.inDiscordCall(path) === true
-    }
-    return inCall
+    const last = calls.get(path)
+    if (last && now - last.checkedAt <= CALL_CHECK_MS) return last.active
+    const active = win32?.inDiscordCall(path) === true
+    calls.set(path, { active, checkedAt: now })
+    return active
   }
 
   /** Mostra o que ficou guardado enquanto o Discord estava atrás, só de quem continua na sala. */
@@ -201,9 +227,10 @@ export function registerDiscordOverlay(options: OverlayOptions): DiscordOverlay 
   const tick = (): void => {
     timer = null
     if (!win32 || !settings.enabled) return
-    const front = win32.foreground()
-    const near = front !== null && !front.minimized && DISCORD.has(basename(front.path).toLowerCase())
-    const show = near && wanted(front.path)
+    const discord = win32.findVisible(wanted, windowHandle())
+    const area = discord ? screen.screenToDipRect(null, discord.bounds) : null
+    // Sem lugar confirmado, o botão espera o Discord ficar ativo para pedir o ajuste.
+    const show = discord !== null && area !== null && (discord.front || (settings.placed && !covered(discord, area)))
     // O lugar exato muda com o zoom e a largura do painel: a primeira aparição já pede o ajuste.
     if (show && !settings.placed && !adjusting) {
       adjusting = true
@@ -211,10 +238,10 @@ export function registerDiscordOverlay(options: OverlayOptions): DiscordOverlay 
       publish()
     }
     updateNotice(show && !adjusting)
-    if (show) place(screen.screenToDipRect(null, front.bounds))
+    if (show) place(area)
     // Durante o ajuste, clicar no próprio botão não pode fazê-lo sumir.
-    else if (!(adjusting && front?.pid === process.pid)) hide()
-    timer = setTimeout(tick, near || drag ? NEAR_MS : FAR_MS)
+    else if (!(adjusting && win32.frontPid() === process.pid)) hide()
+    timer = setTimeout(tick, discord?.front || drag ? NEAR_MS : discord ? SEEN_MS : FAR_MS)
   }
 
   const run = async (): Promise<void> => {
@@ -247,7 +274,7 @@ export function registerDiscordOverlay(options: OverlayOptions): DiscordOverlay 
     const next = patch as { enabled?: unknown; onlyInCall?: unknown }
     if (typeof next.enabled === 'boolean') settings = { ...settings, enabled: next.enabled }
     if (typeof next.onlyInCall === 'boolean') settings = { ...settings, onlyInCall: next.onlyInCall }
-    checkedAt = 0
+    calls.clear()
     save()
     // Quem liga pela mão quer ver o botão agora, mesmo fora de uma chamada.
     if (next.enabled === true && !settings.placed) {
